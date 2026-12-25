@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="500" viewBox="0 0 1600 500">
+<title>MyFlow — Speak it. Build it. Automate it.</title>
+<defs><pattern id="paper" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#1B2638" opacity=".1"/></pattern></defs>
+<rect width="1600" height="500" rx="32" fill="#FAF2E5"/>
+<path d="M777 0H1568Q1600 0 1600 32V468Q1600 500 1568 500H777Z" fill="url(#paper)"/>
+<path d="M777 60v380" stroke="#D2C6B6" stroke-width="2"/>
+<g transform="translate(83 92) scale(2.3)">
+<path fill="#FFC24B" d="M3 18V13A10 10 0 0 1 13 3h6v15z"/><path fill="#AACCFC" d="M22 3h15v5a10 10 0 0 1-10 10h-5z"/><path fill="#F18870" d="M3 21h16v6A10 10 0 0 1 9 37H3z"/><path fill="#9DD9B9" d="M22 21h15v6a10 10 0 0 1-10 10h-5z"/>
+</g>
+<g font-family="system-ui, sans-serif" fill="#1B2638">
+<text x="80" y="298" font-size="123" font-weight="800" letter-spacing="-7">MyFlow</text>
+<text x="87" y="370" font-size="39" font-weight="600">Speak it. Build it. Automate it.</text>
+</g>
+<g stroke="#1B2638" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M959 133h68m125 37v39m0 82v39m0-15h215v15"/>
+<path d="M1146 202l6 7 6-7m-12 121 6 7 6-7m203 0 6 7 6-7"/>
+<path d="M830 125v16m15-25v34m15-50v66m15-79v92m15-69v46m15-59v72m15-51v30m15-21v12" stroke="#2558DC" stroke-width="6"/>
+</g>
+<g stroke="#1B2638" stroke-width="3">
+<rect x="1027" y="102" width="250" height="76" rx="13" fill="#1B2638"/><rect x="1027" y="95" width="250" height="76" rx="13" fill="#AACCFC"/>
+<rect x="1027" y="224" width="250" height="76" rx="13" fill="#1B2638"/><rect x="1027" y="217" width="250" height="76" rx="13" fill="#FFC24B"/>
+<rect x="1034" y="345" width="178" height="72" rx="13" fill="#1B2638"/><rect x="1034" y="338" width="178" height="72" rx="13" fill="#9DD9B9"/>
+<rect x="1272" y="345" width="191" height="72" rx="13" fill="#1B2638"/><rect x="1272" y="338" width="191" height="72" rx="13" fill="#F6A08F"/>
+</g>
+<g font-family="system-ui, sans-serif" fill="#1B2638" font-size="26" font-weight="700" text-anchor="middle"><text x="1152" y="142">Event request</text><text x="1152" y="264">Approval</text><text x="1123" y="384">Confirm</text><text x="1367" y="384">Revise</text></g>
+</svg>

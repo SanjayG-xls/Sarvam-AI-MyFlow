@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.venv/
+__pycache__/
+.tools/
+data/
+.pytest_cache/
+/MyFlow_Codex_Master_Prompt.md
+/MyFlow_Mosaic_UI_Reference.png
+/docs/MyFlow_README_Revamped.md
+/.agents/
+/skills-lock.json

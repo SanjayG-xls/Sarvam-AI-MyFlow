@@ -1,0 +1,6 @@
+College event request procedure
+1. The requester submits the event title and a short description.
+2. A coordinator reviews the request.
+3. If approved, queue a confirmation for the requester.
+4. If declined, queue a request for revisions.
+All outputs in the demo stay in the MyFlow sandbox outbox.

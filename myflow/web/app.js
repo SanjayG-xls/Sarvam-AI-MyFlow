@@ -1,0 +1,749 @@
+"use strict";
+const $ = (selector) => document.querySelector(selector);
+const clone = (value) => structuredClone(value);
+const state = {page:"builder", graph:null, saved:null, selected:"approval", preview:null,
+  past:[], future:[], templates:[], scale:1, token:"", recorder:null, creating:false,
+  clarification:null};
+let audio;
+const spoken = new Map();
+const labelTranslations = new Map();
+let micTimer;
+let clips = [];
+const glyph = {form:"▤",manual:"▷",approval:"♙",decision:"◇",score_check:"◇",notify:"➤",record:"▣",delay:"◷",end:"■"};
+
+function element(tag, content, className) {
+  const item = document.createElement(tag);
+  if (content) item.textContent = content;
+  if (className) item.className = className;
+  return item;
+}
+function button(label, action, className) {
+  const item = element("button", label, className);
+  item.type = "button";
+  item.addEventListener("click", () => perform(action));
+  return item;
+}
+function live() { return Boolean(state.token || state.localReviewer); }
+function notice(message = "") { $("#notice").textContent = message; }
+async function perform(action) {
+  try { await action(); }
+  catch (error) { notice(error.message); }
+}
+async function api(path, data) {
+  const headers = {"X-Myflow-Token":state.token};
+  if (data && !(data instanceof FormData)) {
+    headers["Content-Type"] = "application/json";
+    data = JSON.stringify(data);
+  }
+  const response = await fetch("/api/" + path, {method:data ? "POST" : "GET", headers, body:data});
+  const result = await response.json();
+  if (!response.ok) {
+    const error = Array.isArray(result.detail) ? result.detail.map(issue => issue.msg).join(". ") : result.detail;
+    throw new Error(error || "The request failed");
+  }
+  return result;
+}
+function change(graph) {
+  state.past.push(clone(state.graph));
+  state.future = [];
+  state.graph = graph;
+  state.preview = null;
+  state.clarification = null;
+  render();
+}
+function loadGraph(graph, saved = null) {
+  state.graph = clone(graph);
+  state.saved = saved;
+  state.past = [];
+  state.future = [];
+  state.selected = graph.nodes.find(node => node.kind === "approval")?.id || graph.nodes[0].id;
+  state.preview = null;
+  state.clarification = null;
+  state.creating = false;
+  openPage("builder");
+}
+function positionGraph() {
+  const positions = {};
+  const walk = (id, x, y) => {
+    if (positions[id]) return;
+    const node = state.graph.nodes.find(item => item.id === id);
+    if (!node) return;
+    positions[id] = {x:node.x ?? x,y:node.y ?? y};
+    const edges = state.graph.edges.filter(edge => edge.source === id);
+    for (const edge of edges) {
+      const offset = edge.branch === "yes" ? -155 : edge.branch === "no" ? 155 : 0;
+      walk(edge.target, x + offset, y + 110);
+    }
+  };
+  const trigger = state.graph.nodes.find(node => ["manual","form"].includes(node.kind));
+  if (trigger) walk(trigger.id, 222, 74);
+  state.graph.nodes.forEach((node, index) => {
+    positions[node.id] ??= {x:node.x ?? 40,y:node.y ?? (80 + index * 95)};
+  });
+  return positions;
+}
+function svg(tag, attrs) {
+  const item = document.createElementNS("http://www.w3.org/2000/svg",tag);
+  Object.entries(attrs).forEach(([key,value]) => item.setAttribute(key,value));
+  return item;
+}
+function renderGraph() {
+  const positions = positionGraph();
+  const width = Math.max(720,...Object.values(positions).map(p => p.x + 292));
+  const height = Math.max(520,...Object.values(positions).map(p => p.y + 92));
+  const view = $("#graph");
+  view.style.width = width + "px";
+  view.style.height = height + "px";
+  state.scale = Math.min(1,Math.max(.72,$("#canvas").clientWidth / width));
+  view.style.zoom = state.scale;
+  const layer = $("#edges");
+  const defs = svg("defs",{});
+  const marker = svg("marker",{id:"arrow",markerWidth:8,markerHeight:8,refX:7,refY:4,orient:"auto"});
+  marker.append(svg("polygon",{points:"0,0 8,4 0,8",fill:"#27364a"}));
+  defs.append(marker);
+  layer.replaceChildren(defs);
+  for (const edge of state.graph.edges) {
+    const a = positions[edge.source], b = positions[edge.target];
+    if (!a || !b) continue;
+    const x1 = a.x+138, x2 = b.x+138, y1 = a.y+76, y2 = b.y-5, mid = (y1+y2)/2;
+    layer.append(svg("path",{d:`M ${x1} ${y1} V ${mid} H ${x2} V ${y2}`,"marker-end":"url(#arrow)"}));
+    if (edge.branch) {
+      const label = svg("text",{x:x2+9,y:mid-3});
+      label.textContent = edge.branch === "yes" ? "Yes" : "No";
+      layer.append(label);
+    }
+  }
+  $("#nodes").replaceChildren(...state.graph.nodes.map(node => {
+    const p = positions[node.id];
+    const card = button("", () => {
+      state.selected = node.id;
+      state.preview = null;
+      document.querySelectorAll(".node").forEach(item => item.classList.toggle("selected",item.dataset.id === node.id));
+      inspector();
+    }, "node" + (node.id === state.selected ? " selected" : ""));
+    card.dataset.kind = node.kind;
+    card.dataset.id = node.id;
+    card.style.left = p.x + "px";
+    card.style.top = p.y + "px";
+    const icon = element("span",glyph[node.kind],"icon");
+    icon.setAttribute("aria-hidden","true");
+    const words = element("span");
+    words.append(element("strong",node.label),element("small",node.detail));
+    card.append(icon,words);
+    card.addEventListener("pointerdown",event => {
+      if (event.button !== 0) return;
+      const start = {x:event.clientX,y:event.clientY};
+      let moved = false;
+      let x = p.x, y = p.y;
+      const onMove = (event) => {
+        if (Math.hypot(event.clientX-start.x,event.clientY-start.y)<6 && !moved) return;
+        moved = true;
+        x = Math.max(0, Math.round((p.x+(event.clientX-start.x)/state.scale)/8)*8);
+        y = Math.max(56, Math.round((p.y+(event.clientY-start.y)/state.scale)/8)*8);
+        card.style.left = x+"px";
+        card.style.top = y+"px";
+      };
+      const end = () => {
+        window.removeEventListener("pointermove",onMove);
+        window.removeEventListener("pointerup",end);
+        window.removeEventListener("pointercancel",cancel);
+        if (moved) {
+          const next = clone(state.graph);
+          Object.assign(next.nodes.find(item => item.id === node.id),{x,y});
+          change(next);
+        }
+      };
+      const cancel = () => { moved = false; end(); renderGraph(); };
+      window.addEventListener("pointermove",onMove);
+      window.addEventListener("pointerup",end);
+      window.addEventListener("pointercancel",cancel);
+    });
+    return card;
+  }));
+}
+function field(parent, label, value="", max=100) {
+  const group = element("label",label);
+  const input = element("input");
+  input.value = value;
+  input.maxLength = max;
+  group.append(input);
+  parent.append(group);
+  return input;
+}
+function differences(before, after) {
+  const changes = [];
+  const old = new Map((before?.nodes || []).map(node => [node.id,node]));
+  for (const node of after.nodes) {
+    const prior = old.get(node.id);
+    if (!prior) changes.push("Add " + node.label);
+    else if (JSON.stringify(prior) !== JSON.stringify(node)) changes.push(prior.label + " → " + node.label);
+    old.delete(node.id);
+  }
+  old.forEach(node => changes.push("Remove " + node.label));
+  const key = edge => `${edge.source} → ${edge.target}${edge.branch ? " ("+edge.branch+")" : ""}`;
+  const previous = (before?.edges || []).map(key);
+  const next = after.edges.map(key);
+  previous.filter(edge => !next.includes(edge)).forEach(edge => changes.push("Disconnect " + edge));
+  next.filter(edge => !previous.includes(edge)).forEach(edge => changes.push("Connect " + edge));
+  return changes;
+}
+function inspector() {
+  const panel = $("#inspector");
+  panel.replaceChildren(element("h2",state.preview ? "Review change" : state.clarification ?
+    "Clarify workflow" : "Step inspector"));
+  if (state.clarification) {
+    const list=element("ul",null,"preview");
+    state.clarification.questions.forEach(question=>list.append(element("li",question)));
+    const form=element("form",null,"fields");
+    const answer=field(form,"Your answer",state.clarification.answer || "",3000);
+    answer.placeholder="Type your clarification";
+    answer.required=true;
+    answer.addEventListener("input",()=>{state.clarification.answer=answer.value;});
+    form.addEventListener("submit",event=>{
+      event.preventDefault();
+      $("#instruction").value=answer.value;
+      $("#dock").requestSubmit();
+    });
+    const submit=element("button","Submit answer","primary");
+    submit.type="submit";
+    form.append(submit);
+    panel.append(list,form,button("Discard",()=>{
+      state.clarification=null;
+      notice();
+      inspector();
+    }));
+    return;
+  }
+  if (state.preview) {
+    const {graph, summary} = state.preview;
+    const list = element("ul",null,"preview");
+    differences(state.creating ? null : state.graph, graph).forEach(text => list.append(element("li",text)));
+    panel.append(element("p",summary),list,button("Confirm change",() => {
+      if (state.creating) loadGraph(graph);
+      else change(graph);
+      notice("Workflow change applied");
+    },"primary"),button("Discard",() => {state.preview=null;inspector();}));
+    if (live() && summary) panel.append(button("Read summary",async () => {
+      if (audio && !audio.paused) {audio.pause();return;}
+      if (state.recorder?.state === "recording") throw new Error("Stop recording before playing speech");
+      const text=summary.slice(0,180);
+      const language=$("#language").value;
+      const cacheKey=language+"\n"+text;
+      if (!spoken.has(cacheKey)) {
+        if (!window.confirm("Send this summary to Sarvam for speech playback?")) return;
+        spoken.set(cacheKey,(await api("live/speak",{text,language})).audio);
+      }
+      audio=new Audio("data:audio/wav;base64,"+spoken.get(cacheKey));
+      await audio.play();
+    }));
+    return;
+  }
+  const node = state.graph.nodes.find(item => item.id === state.selected);
+  if (!node) return;
+  panel.append(element("h3",node.label),element("p",node.kind === "approval" ?
+    "Pause the run until someone records a decision in Approvals." : node.detail || node.kind));
+  const fields = element("div",null,"fields");
+  const label = field(fields,"Step name",node.label);
+  const detail = field(fields,"Description",node.detail,400);
+  const delay = node.kind === "delay" ? field(fields,"Delay in seconds",String(node.seconds),4) : null;
+  const threshold = node.kind === "score_check" ? field(fields,"Pass percentage",String(node.threshold),6) : null;
+  const paths = state.graph.edges.filter(edge => edge.source === node.id);
+  const targets = paths.map(edge => field(fields,edge.branch ? edge.branch + " path (step ID)" : "Next step ID",edge.target,40));
+  panel.append(fields,element("p","Step ID: " + node.id),button("Apply step edits",async () => {
+    if (!label.value.trim()) throw new Error("Enter a step name");
+    const graph = clone(state.graph);
+    const selected = graph.nodes.find(item => item.id === node.id);
+    if (delay && (!/^\d+$/.test(delay.value) || Number(delay.value)>3600)) {
+      throw new Error("Enter a delay from 0 to 3600 seconds");
+    }
+    for (const target of targets) {
+      if (!graph.nodes.some(item => item.id === target.value) || target.value === node.id) {
+        throw new Error("Choose an existing step ID other than this step");
+      }
+    }
+    Object.assign(selected,{label:label.value.trim(),detail:detail.value});
+    if (delay) selected.seconds = Number(delay.value);
+    if (threshold) {
+      const percentage=Number(threshold.value);
+      if (!threshold.value.trim() || !Number.isFinite(percentage) || percentage<0 || percentage>100) {
+        throw new Error("Enter a pass percentage from 0 to 100");
+      }
+      selected.threshold=percentage;
+    }
+    graph.edges.filter(edge => edge.source === node.id).forEach((edge,index) => edge.target=targets[index].value);
+    change(await api("validate",graph));
+  }));
+  panel.append(button("Save draft",() => save(false)),button("Rename workflow",rename));
+  if (live()) {
+    let target;
+    panel.append(button("Translate English step label",()=>dialog("Translate step label","Translate",fields=>{
+      target=element("select");
+      target.setAttribute("aria-label","Translation language");
+      const languages={"hi-IN":"Hindi","ta-IN":"Tamil","te-IN":"Telugu","bn-IN":"Bengali",
+        "kn-IN":"Kannada","ml-IN":"Malayalam","mr-IN":"Marathi","gu-IN":"Gujarati",
+        "pa-IN":"Punjabi","od-IN":"Odia"};
+      for (const [code,name] of Object.entries(languages)) {
+        const option=element("option",name);option.value=code;target.append(option);
+      }
+      fields.append(element("p","Send the selected label to Sarvam. The translation is for display in this preview."),target);
+    },async()=>{
+      const key=JSON.stringify([node.label,target.value]);
+      if (!labelTranslations.has(key)) {
+        const result=await api("live/translate-label",{label:node.label,target:target.value});
+        labelTranslations.set(key,result.translation);
+      }
+      if (state.selected===node.id && state.page==="builder") {
+        const translated=element("p",labelTranslations.get(key),"preview");
+        translated.lang=target.value;
+        panel.querySelector(".preview")?.remove();
+        panel.append(translated);
+      }
+    })));
+  }
+}
+function render() {
+  if (state.page !== "builder" || !state.graph) return;
+  $("#title").textContent = state.graph.title;
+  $("#undo").disabled = !state.past.length;
+  $("#redo").disabled = !state.future.length;
+  renderGraph();
+  inspector();
+}
+async function save(publish) {
+  state.saved = await api("workflows",{graph:state.graph,id:state.saved?.id || null,
+    revision:state.saved?.revision || 0,publish});
+  notice((publish ? "Published revision " : "Saved revision ") + state.saved.revision);
+}
+function dialog(title, submit, setup, action) {
+  $("#dialog-title").textContent = title;
+  $("#dialog-submit").textContent = submit;
+  $("#dialog-fields").replaceChildren();
+  $("#dialog-fields").className = "fields";
+  setup($("#dialog-fields"));
+  $("#dialog-form").onsubmit = (event) => {
+    event.preventDefault();
+    perform(async () => { await action(); $("#dialog").close(); });
+  };
+  $("#dialog").showModal();
+}
+function rename() {
+  let input;
+  dialog("Rename workflow","Rename",fields => {input=field(fields,"Workflow name",state.graph.title);},() => {
+    if (!input.value.trim()) throw new Error("Enter a workflow name");
+    change({...state.graph,title:input.value.trim()});
+  });
+}
+function startRun() {
+  let input, score;
+  const requestId = crypto.randomUUID();
+  dialog("Test this workflow","Start sandbox run",fields => {
+    input=field(fields,"Request details","Photography club showcase",500);
+    if (state.graph.nodes.some(node=>node.kind==="score_check")) {
+      input.value="Examination result";
+      score=field(fields,"Score percentage","",6);
+      Object.assign(score,{type:"number",min:0,max:100,step:"any",required:true});
+    }
+  },async () => {
+    await api("runs",{graph:state.graph,request:input.value,request_id:requestId,
+      score:score?Number(score.value):null});
+    await openPage("runs");
+  });
+}
+function addStep() {
+  let label, kind, target;
+  dialog("Insert a step","Insert step",fields => {
+    label=field(fields,"Step name","Send reminder");
+    kind=element("select");
+    kind.setAttribute("aria-label","Step type");
+    for (const type of ["notify","delay","record","approval"]) {
+      const option=element("option",type);option.value=type;kind.append(option);
+    }
+    target=element("select");
+    target.setAttribute("aria-label","Insert before");
+    for (const node of state.graph.nodes.slice(1)) {
+      const option=element("option","Before "+node.label);option.value=node.id;target.append(option);
+    }
+    fields.append(kind,target);
+  },() => {
+    if (!label.value.trim() || !target.value) throw new Error("Choose a name and a destination step");
+    const graph=clone(state.graph);
+    const incoming=graph.edges.filter(edge => edge.target === target.value);
+    if (!incoming.length) throw new Error("This step has no incoming edge");
+    const id="step-"+crypto.randomUUID().slice(0,8);
+    graph.nodes.push({id,kind:kind.value,label:label.value.trim(),detail:"",seconds:kind.value==="delay"?10:0});
+    incoming.forEach(edge => edge.target=id);
+    graph.edges.push({source:id,target:target.value,branch:null});
+    state.selected=id;
+    change(graph);
+  });
+}
+function exportGraph(graph) {
+  const url=URL.createObjectURL(new Blob([JSON.stringify(graph,null,2)],{type:"application/json"}));
+  const link=element("a");
+  link.href=url;link.download="myflow-workflow.json";link.click();
+  setTimeout(() => URL.revokeObjectURL(url),1000);
+}
+function workflowCard(row, template=false) {
+  const graph=template?row:row.graph;
+  const card=element("article",null,"card");
+  const actions=element("div",null,"actions");
+  card.append(element("h3",graph.title),element("p",template?graph.description:
+    `${row.published?"Published":"Draft"} · Revision ${row.revision}`),actions);
+  actions.append(button(template?"Use template":"Open",() => loadGraph(graph,template?null:row),"primary"),
+    button("Export",() => exportGraph(graph)));
+  if (!template) actions.append(button("Duplicate",() => loadGraph(graph)));
+  return card;
+}
+function runCard(run) {
+  const card=element("article",null,"card");
+  card.append(element("h3",run.title),element("p",run.request),
+    element("div",run.status === "waiting" ? "Waiting for approval" : run.status,"state"));
+  const timeline=element("ol",null,"timeline");
+  run.timeline.forEach(event => timeline.append(element("li",`${event.label} · ${event.state}`)));
+  card.append(timeline);
+  if (run.outbox.length) {
+    const outbox=element("div",null,"outbox");
+    outbox.append(element("strong","Sandbox outbox"));
+    run.outbox.forEach(item => outbox.append(element("div",item.message)));
+    card.append(outbox);
+  }
+  const actions=element("div",null,"actions");
+  const act=async choice => {await api("runs/"+run.id,{choice});await openPage(state.page);};
+  if (run.status === "waiting") actions.append(button("Approve",() => act("yes"),"primary"),
+    button("Request revisions",() => act("no")));
+  if (["waiting","delayed"].includes(run.status)) actions.append(button("Cancel run",() => act("cancel")));
+  card.append(actions);
+  return card;
+}
+async function openPage(page) {
+  audio?.pause();
+  if (state.recorder?.state === "recording") {
+    state.discardRecording=true;
+    state.recorder.stop();
+  }
+  state.page=page;
+  notice();
+  document.querySelectorAll("nav button").forEach(item => {
+    item.classList.toggle("active",item.dataset.page === page);
+    if (item.dataset.page === page) item.setAttribute("aria-current","page");
+    else item.removeAttribute("aria-current");
+  });
+  $("#builder").hidden=page!=="builder";
+  $(".toolbar").hidden=page!=="builder";
+  const panel=$("#page");
+  panel.hidden=page==="builder";
+  if (page==="builder") {render();return;}
+  $("#title").textContent=page[0].toUpperCase()+page.slice(1);
+  panel.replaceChildren();
+  if (page==="settings") {
+    if (state.localReviewer) panel.append(element("p","Live reviewer access is enabled on this device."));
+    panel.append(element("h2","Sarvam reviewer access"),
+      element("p","Offline replay uses a saved example. Live requests send selected text or audio to Sarvam and require a reviewer token and a verified local credit allowance."));
+    const fields=element("div",null,"fields");
+    const token=field(fields,"Reviewer token",state.token,200);
+    token.type="password";
+    const ledger=element("div");
+    panel.append(fields,button("Use token for this tab",async () => {
+      const previous=state.token;
+      state.token=token.value.trim();
+      try {
+        const credit=await api("credits");
+        if (credit.mode && state.token) throw new Error("Reviewer token unavailable");
+        $("#mode").textContent=live()?"Live Sarvam":"Offline replay";
+        ledger.textContent=credit.mode ? "Offline replay" :
+          `Last verified balance: ${credit.last_verified_balance ?? "pending"} · ${credit.verified_at ?? "pending"} · Conservative reservations: ${credit.estimated_reserved}`;
+      } catch(error) {state.token=previous;throw error;}
+    },"primary"),ledger);
+    return;
+  }
+  const cards=element("div",null,"cards");
+  panel.append(cards);
+  if (page==="templates") cards.append(...state.templates.map(item => workflowCard(item,true)));
+  if (page==="workflows") {
+    const rows=await api("workflows");
+    if (state.page!==page) return;
+    const search=element("input");
+    search.placeholder="Search saved workflows";search.setAttribute("aria-label","Search saved workflows");
+    const upload=element("input");
+    upload.type="file";upload.accept=".json";upload.hidden=true;
+    upload.onchange=()=>perform(async()=>{
+      const file=upload.files[0];
+      if (!file || file.size>64000) throw new Error("Choose a workflow JSON file under 64 KB");
+      const graph=await api("validate",JSON.parse(await file.text()));
+      await openPage("builder");
+      state.creating=true;
+      state.preview={graph,summary:"Validate and review the imported workflow before opening it."};
+      inspector();
+    });
+    panel.prepend(search,button("Import JSON",()=>upload.click()),upload);
+    const show=() => cards.replaceChildren(...rows.filter(row => row.graph.title.toLowerCase().includes(search.value.toLowerCase())).map(row => workflowCard(row)));
+    search.addEventListener("input",show);
+    show();
+    if (!rows.length) cards.append(element("p","Save a draft in the builder to see it here."));
+  }
+  if (page==="runs" || page==="approvals") {
+    const rows=await api("runs");
+    if (state.page!==page) return;
+    const visible=page==="approvals"?rows.filter(run=>run.status==="waiting"):rows;
+    panel.prepend(button("Refresh",()=>openPage(page)));
+    if (visible.length) cards.append(...visible.map(runCard));
+    else cards.append(element("p",page==="approvals"?"No requests awaiting a decision.":"Run a sandbox test from the builder."));
+  }
+}
+async function transcribe(clip, name, mode=$("#voice-mode").value, language=$("#language").value) {
+  const dictation=mode==="dictate";
+  $("#raw-dictation").hidden=true;
+  $("#raw-dictation p").textContent="";
+  $("#transcript-text").value="";
+  $("#transcript-feedback").textContent="Transcribing your recording…";
+  $("#transcript-review").hidden=false;
+  $("#submit-transcript").disabled=true;
+  $("#transcript-review").scrollIntoView({block:"nearest"});
+  const data=new FormData();
+  data.append("clip",clip,name);
+  data.append("language",language);
+  try {
+    const result=await api(dictation?"live/dictate":"live/transcribe",data);
+    if (state.page!=="builder" || $("#transcript-review").hidden) return;
+    showTranscript(typeof result.transcript==="string"?result.transcript.trim():"");
+    if (dictation && result.raw_transcript) {
+      $("#raw-dictation p").textContent=result.raw_transcript;
+      $("#raw-dictation").hidden=false;
+      $("#transcript-feedback").textContent=result.degraded?
+        "Dictate returned the original transcript. Review it before submitting.":
+        "Review the cleaned procedure before submitting.";
+    }
+  } catch (error) {
+    if (!$("#transcript-review").hidden) $("#transcript-feedback").textContent=error.message;
+    throw error;
+  } finally {
+    $("#submit-transcript").disabled=false;
+  }
+}
+function showTranscript(text) {
+  $("#transcript-text").value=text;
+  $("#instruction").value=text;
+  $("#transcript-feedback").textContent=text ? "Edit the transcript below, then submit it." :
+    "No speech was detected. Check your microphone input, speak for a few seconds, and record again. You can also type the command below.";
+  $("#transcript-review").hidden=false;
+  $("#transcript-text").focus();
+  $("#transcript-review").scrollIntoView({block:"nearest"});
+  notice(text ? "Transcript ready." : "No speech detected.");
+}
+async function record() {
+  if (state.recorder?.state==="recording") {state.recorder.stop();return;}
+  if (!live()) throw new Error("Microphone transcription requires live reviewer access. Try the typed replay command.");
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder || !MediaRecorder.isTypeSupported("audio/webm")) {
+    throw new Error("WebM microphone capture is unavailable in this browser.");
+  }
+  audio?.pause();
+  const approval=window.confirm("Send this recording to Sarvam for transcription when recording ends?");
+  if (!approval) return;
+  const mode=$("#voice-mode").value;
+  const language=$("#language").value;
+  notice("Waiting for microphone permission…");
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  if (state.page !== "builder") {stream.getTracks().forEach(track=>track.stop());return;}
+  const recorder=new MediaRecorder(stream,{mimeType:"audio/webm"});
+  let meter, frame;
+  let measured=false, peak=0;
+  const started=performance.now();
+  if (window.AudioContext) {
+    try {
+      meter=new AudioContext();
+      const analyser=meter.createAnalyser();
+      analyser.fftSize=256;
+      meter.createMediaStreamSource(stream).connect(analyser);
+      const levels=new Float32Array(analyser.fftSize);
+      const draw=()=>{
+        analyser.getFloatTimeDomainData(levels);
+        const rms=Math.sqrt(levels.reduce((total,sample)=>total+sample*sample,0)/levels.length);
+        if (meter.state==="running") {
+          measured=true;
+          peak=Math.max(peak,rms);
+        }
+        $("#mic").style.setProperty("--signal",Math.min(10,rms*35)+"px");
+        frame=requestAnimationFrame(draw);
+      };
+      meter.resume().catch(()=>{});
+      draw();
+    } catch {
+      meter?.close().catch(()=>{});
+      meter=null;
+    }
+  }
+  state.recorder=recorder;
+  state.discardRecording=false;
+  clips=[];
+  recorder.ondataavailable=(event)=>{if(event.data.size)clips.push(event.data);};
+  recorder.onstop=()=>perform(async()=>{
+    stream.getTracks().forEach(track=>track.stop());
+    cancelAnimationFrame(frame);
+    meter?.close().catch(()=>{});
+    clearTimeout(micTimer);
+    $("#mic").classList.remove("recording");
+    $("#mic").setAttribute("aria-label","Record a voice command");
+    if(state.discardRecording) return;
+    const clip=new Blob(clips,{type:"audio/webm"});
+    clips=[];
+    if (performance.now()-started<1000 || clip.size===0 || (measured && peak<0.001)) {
+      showTranscript("");
+      return;
+    }
+    await transcribe(clip,"clip.webm",mode,language);
+  });
+  recorder.start();
+  $("#mic").classList.add("recording");
+  $("#mic").setAttribute("aria-label","Stop recording");
+  notice("Listening · up to 25 seconds");
+  micTimer=setTimeout(()=>{if(recorder.state==="recording")recorder.stop();},25000);
+}
+$("#dock").addEventListener("submit",event=>{
+  event.preventDefault();
+  perform(async()=>{
+    const reviewing=!$("#transcript-review").hidden;
+    const answer=(reviewing?$("#transcript-text"):$("#instruction")).value.trim();
+    if (reviewing && !answer) throw new Error("Enter a transcript before submitting");
+    if (state.clarification && !answer) throw new Error("Enter an answer to continue");
+    const text=state.clarification ?
+      [state.clarification.instruction, "Clarification questions: "+state.clarification.questions.join(" "),
+        "My answer: "+answer].join("\n") :
+      answer || (state.creating?"Build an event approval workflow":"Add a reminder before approval");
+    if (text.length>3000) throw new Error("Keep the instruction and clarification under 3,000 characters");
+    if (live() && !window.confirm("Send this instruction and the current graph to Sarvam?")) return;
+    const current=state.graph;
+    const startsNew=/^\s*(?:please\s+)?(?:create|build|make|design)\b/i.test(text);
+    const creating=state.creating || startsNew;
+    state.creating=creating;
+    notice(live()?"Compiling with Sarvam…":"Loading saved replay…");
+    const result=await api(live()?"live/compile":"replay",{text,graph:creating?null:current});
+    if (current!==state.graph || state.page!=="builder" || creating!==state.creating) return;
+    if (reviewing) {
+      $("#instruction").value=answer;
+      $("#transcript-review").hidden=true;
+    }
+    if (!result.graph) {
+      if (result.status==="needs_clarification" && result.questions?.length) {
+        state.clarification={instruction:text,questions:result.questions};
+        $("#instruction").value="";
+        notice("Answer the question in the Clarify workflow panel.");
+        inspector();
+        $("#inspector input")?.focus();
+      } else {
+        notice(result.summary || "Unsupported workflow");
+      }
+      return;
+    }
+    state.clarification=null;
+    state.preview=result;
+    notice(live()?"Review the proposed workflow changes.":"Offline replay · Review the proposed workflow changes.");
+    inspector();
+  });
+});
+$("#submit-transcript").onclick=()=>$("#dock").requestSubmit();
+$("#discard-transcript").onclick=()=>{
+  $("#transcript-review").hidden=true;
+  $("#transcript-text").value="";
+  $("#instruction").value="";
+  $("#instruction").focus();
+  notice("Transcript discarded.");
+};
+$("#mic").onclick=()=>perform(record);
+const recordingLanguage=$("#language");
+const savedLanguage=localStorage.getItem("myflow-language");
+if ([...recordingLanguage.options].some(option=>option.value===savedLanguage)) {
+  recordingLanguage.value=savedLanguage;
+}
+recordingLanguage.onchange=()=>{
+  const language=recordingLanguage.value;
+  localStorage.setItem("myflow-language",language);
+  $("#transcript-review").lang=language;
+  const labels=voiceLabels[language];
+  ["#transcript-title","label[for=transcript-text]","#submit-transcript","#discard-transcript"]
+    .forEach((selector,index)=>{$(selector).textContent=labels[index];});
+};
+recordingLanguage.onchange();
+$("#review-instruction").onclick=()=>perform(async()=>{
+  if (!live()) throw new Error("Prism review requires live reviewer access.");
+  const input=$("#transcript-review").hidden?$("#instruction"):$("#transcript-text");
+  const text=input.value.trim();
+  if (!text) throw new Error("Enter an instruction for Prism to review.");
+  if (!window.confirm("Send this instruction and graph to Sarvam Prism for advisory review?")) return;
+  const output=$("#prism-result");
+  output.textContent="Reviewing with Prism…";
+  $("#review-instruction").disabled=true;
+  try {
+    const result=await api("live/review",{text,graph:state.creating?null:state.graph});
+    output.textContent=`${result.description} · Model confidence ${Math.round(result.confidence*100)}%. Review the suggestion before acting.`;
+  } catch(error) {
+    output.textContent=error.message;
+  } finally {
+    $("#review-instruction").disabled=false;
+  }
+});
+$("#upload-audio").onclick=()=>perform(()=>{
+  if (!live()) throw new Error("Audio transcription requires live reviewer access.");
+  if (state.recorder?.state==="recording") throw new Error("Stop recording before uploading audio.");
+  $("#audio-file").click();
+});
+$("#audio-file").onchange=()=>perform(async()=>{
+  const input=$("#audio-file");
+  const clip=input.files[0];
+  input.value="";
+  if (!clip) return;
+  const extension=clip.name.toLowerCase().split(".").pop();
+  if (!["wav","webm"].includes(extension) || clip.size>2000000) {
+    throw new Error("Choose a WAV or WebM clip under 2 MB.");
+  }
+  if (!window.confirm("Send this audio clip to Sarvam for transcription?")) return;
+  await transcribe(new Blob([clip],{type:"audio/"+extension}),"clip."+extension);
+});
+$("#new").onclick=()=>perform(()=>{
+  let file;
+  dialog("Create a workflow","Use typed instruction",fields=>{
+    fields.append(element("p","Describe a procedure or load a procedure file. Live reviewer access also supports a one-page PDF."));
+    file=element("input");
+    file.type="file";file.accept=live()?".txt,.md,.pdf":".txt,.md";
+    file.setAttribute("aria-label","Procedure file");
+    fields.append(file,element("p","Text files open locally. PDFs are sent to Sarvam only after you confirm. You can review extracted text before compilation."));
+  },async ()=>{
+    const source=file.files[0];
+    const pdf=source && /\.pdf$/i.test(source.name);
+    if (pdf && (!live() || source.size>1000000)) {
+      throw new Error("PDF import requires live reviewer access and a one-page file under 1 MB.");
+    }
+    if (source && !pdf && (source.size>12000 || !/\.(txt|md)$/i.test(source.name))) {
+      throw new Error("Choose a plain text or Markdown procedure under 12 KB");
+    }
+    let instruction=source && !pdf ? await source.text() : "";
+    let sourceNote=source ? source.name : "";
+    if (pdf) {
+      if (!window.confirm("Send this PDF to Sarvam Document AI for parsing?")) return;
+      const data=new FormData();
+      data.append("document",new Blob([source],{type:"application/pdf"}),"procedure.pdf");
+      data.append("language",$("#language").value);
+      notice("Parsing the PDF with Sarvam…");
+      const result=await api("live/parse-document",data);
+      instruction=result.text;
+      sourceNote+=` · Page ${result.page}${result.truncated?" · excerpt":""}`;
+    }
+    if (instruction.length>3000) throw new Error("Keep the procedure under 3,000 characters");
+    state.creating=true;state.preview=null;state.clarification=null;
+    $("#instruction").value=instruction;
+    notice(source ? "Source: "+sourceNote+" · Review the extracted text before submitting." :
+      "Describe a new workflow. Offline replay loads the saved event example.");
+    inspector();
+    setTimeout(()=>$("#instruction").focus(),0);
+  });
+});
+$("#add").onclick=()=>perform(addStep);
+$("#test").onclick=()=>perform(startRun);
+$("#publish").onclick=()=>perform(()=>dialog("Publish workflow","Publish revision",
+  fields=>fields.append(element("p","Save an immutable revision of this workflow.")),()=>save(true)));
+$("#close-dialog").onclick=()=>$("#dialog").close();
+$("#undo").onclick=()=>{if(state.past.length){state.future.push(state.graph);state.graph=state.past.pop();state.preview=null;render();}};
+$("#redo").onclick=()=>{if(state.future.length){state.past.push(state.graph);state.graph=state.future.pop();state.preview=null;render();}};
+$("#fit").onclick=()=>{renderGraph();$("#canvas").scrollTo(0,0);};
+document.querySelectorAll("nav button").forEach(item=>item.onclick=()=>perform(()=>openPage(item.dataset.page)));
+window.addEventListener("resize",()=>{if(state.graph&&state.page==="builder")renderGraph();});
+perform(async()=>{const [templates,access]=await Promise.all([api("templates"),api("credits")]);state.templates=templates;state.localReviewer=access.local_reviewer===true;$("#mode").textContent=live()?"Live Sarvam":"Offline replay";loadGraph(templates[0]);});

@@ -1,0 +1,269 @@
+import os
+import re
+import secrets
+import time
+from pathlib import Path
+from typing import Annotated, Literal
+from uuid import uuid4
+
+from dotenv import load_dotenv
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import Field
+
+from .ai import CreditGuard, Sarvam
+from .documents import normalize_pdf, parse_document
+from .languages import Language
+from .schema import Compilation, Graph, Strict
+from .store import Store
+from .templates import TEMPLATES
+
+load_dotenv()
+
+
+class Save(Strict):
+    graph: Graph
+    id: str | None = None
+    revision: int = Field(default=0, ge=0)
+    publish: bool = False
+
+
+class Run(Strict):
+    graph: Graph
+    request: str = Field(min_length=1, max_length=500)
+    request_id: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9-]{1,64}$")
+    score: float | None = Field(default=None, ge=0, le=100)
+
+
+class Instruction(Strict):
+    text: str = Field(min_length=1, max_length=3000)
+    graph: Graph | None = None
+
+
+class Speech(Strict):
+    text: str = Field(min_length=1, max_length=180)
+    language: Language = "hi-IN"
+
+
+class LabelTranslation(Strict):
+    label: str = Field(min_length=1, max_length=100)
+    target: Literal["ta-IN", "hi-IN", "te-IN", "bn-IN", "kn-IN", "ml-IN",
+                    "mr-IN", "gu-IN", "pa-IN", "od-IN"]
+
+
+class Decision(Strict):
+    choice: Literal["yes", "no", "cancel"]
+
+
+def exam_workflow(instruction):
+    if not (re.search(r"\b(?:exam\w*|test scores?)\b", instruction, re.I)
+            and re.search(r"\bpass\s*[-/– ]\s*fail\b", instruction, re.I)):
+        return None
+    answer = instruction.rsplit("My answer:", 1)[-1].strip()
+    percentages = re.findall(r"(?<![\d.-])(\d{1,3}(?:\.\d+)?)\s*(?:%|percent\b)", answer, re.I)
+    if not percentages and "My answer:" in instruction and re.fullmatch(r"\d{1,3}(?:\.\d+)?", answer):
+        percentages = [answer]
+    if not percentages or float(percentages[-1]) > 100:
+        return Compilation(status="needs_clarification",
+                           questions=["What score percentage is required to pass? Enter a percentage."],
+                           summary="Set the examination pass threshold.")
+    threshold = float(percentages[-1])
+    graph = Graph.model_validate({
+        "title": "Examination pass/fail",
+        "nodes": [
+            {"id": "score", "kind": "form", "label": "Score entered", "detail": "Enter a percentage"},
+            {"id": "check", "kind": "score_check", "label": f"Score at least {threshold:g}%?",
+             "threshold": threshold},
+            {"id": "pass", "kind": "record", "label": "Pass"},
+            {"id": "fail", "kind": "record", "label": "Fail"},
+        ],
+        "edges": [
+            {"source": "score", "target": "check"},
+            {"source": "check", "target": "pass", "branch": "yes"},
+            {"source": "check", "target": "fail", "branch": "no"},
+        ],
+    })
+    return Compilation(status="ready", graph=graph,
+                       summary=f"Built locally from the examination template. Scores of {threshold:g}% or higher pass.")
+
+
+def create_app(db_path=None):
+    app = FastAPI(title="MyFlow", docs_url=None, redoc_url=None, openapi_url=None)
+    store = Store(db_path or os.getenv("MYFLOW_DB", "data/myflow.sqlite"))
+    guard = CreditGuard(store)
+    sarvam = Sarvam(guard)
+
+    def local_reviewer(request: Request):
+        return (
+            os.getenv("MYFLOW_LOCAL_REVIEWER") == "1"
+            and request.client is not None
+            and request.client.host in {"127.0.0.1", "::1"}
+            and request.url.hostname in {"127.0.0.1", "::1", "localhost"}
+        )
+
+    def reviewer_token(request: Request, x_myflow_token: Annotated[str, Header()] = ""):
+        if local_reviewer(request):
+            return os.getenv("MYFLOW_LIVE_TOKEN", "")
+        return x_myflow_token
+
+    def limited_reviewer(request: Request, token: Annotated[str, Depends(reviewer_token)]):
+        sarvam.authorize(token)
+        now = int(time.time()) // 60
+        with store.transaction() as db:
+            db.execute("""CREATE TABLE IF NOT EXISTS live_requests (
+                minute INTEGER, scope TEXT, count INTEGER, PRIMARY KEY (minute, scope)
+            )""")
+            db.execute("DELETE FROM live_requests WHERE minute < ?", (now - 1,))
+            for scope, cap in (("global", 20), (request.state.owner, 8)):
+                count = db.execute("SELECT count FROM live_requests WHERE minute=? AND scope=?",
+                                   (now, scope)).fetchone()
+                if count and count[0] >= cap:
+                    raise HTTPException(429, "Live request limit reached. Try again next minute.",
+                                        headers={"Retry-After": str(60 - int(time.time()) % 60)})
+                db.execute("""INSERT INTO live_requests VALUES (?, ?, 1)
+                              ON CONFLICT (minute, scope) DO UPDATE SET count=count+1""", (now, scope))
+        return token
+
+    @app.middleware("http")
+    async def protect(request: Request, call_next):
+        origin = request.headers.get("origin")
+        if origin and origin not in (f"http://{request.headers.get('host')}",
+                                    f"https://{request.headers.get('host')}"):
+            return JSONResponse({"detail": "Origin denied"}, 403)
+        if request.method == "POST":
+            size = request.headers.get("content-length", "")
+            if not size.isdecimal() or int(size) > 2_200_000:
+                return JSONResponse({"detail": "Request exceeds upload limits"}, 413)
+        owner = request.cookies.get("myflow")
+        fresh = not owner or not re.fullmatch(r"[a-f0-9]{32}", owner)
+        request.state.owner = uuid4().hex if fresh else owner
+        response = await call_next(request)
+        if fresh:
+            response.set_cookie("myflow", request.state.owner, httponly=True, samesite="strict",
+                                secure=os.getenv("MYFLOW_SECURE_COOKIE") == "1", max_age=86400)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "media-src 'self' data: blob:; frame-ancestors 'none'; object-src 'none'"
+        )
+        if request.url.path.startswith("/api"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.get("/api/health")
+    def health():
+        return {"status": "ok"}
+
+    @app.get("/api/templates")
+    def templates():
+        return TEMPLATES
+
+    @app.get("/api/workflows")
+    def workflows(request: Request):
+        return store.workflows(request.state.owner)
+
+    @app.post("/api/workflows")
+    def save(data: Save, request: Request):
+        return store.save(request.state.owner, data.graph, data.id, data.revision, data.publish)
+
+    @app.post("/api/validate")
+    def validate(graph: Graph):
+        return graph
+
+    @app.get("/api/runs")
+    def runs(request: Request):
+        return store.runs(request.state.owner)
+
+    @app.post("/api/runs")
+    def run(data: Run, request: Request):
+        return store.start(request.state.owner, data.graph, data.request, data.request_id, data.score)
+
+    @app.post("/api/runs/{run_id}")
+    def decide(run_id: str, data: Decision, request: Request):
+        return store.act(request.state.owner, run_id, data.choice)
+
+    @app.post("/api/replay")
+    def replay(data: Instruction):
+        if data.graph is None:
+            return {"graph": TEMPLATES[0], "summary": "Saved event request example"}
+        if not re.search(r"reminder", data.text, re.I):
+            raise HTTPException(422, "Try “Add a reminder before approval” in offline replay.")
+        graph = data.graph.model_dump()
+        approvals = [node for node in graph["nodes"] if node["kind"] == "approval"]
+        if len(approvals) != 1 or any(node["id"] == "reminder" for node in graph["nodes"]):
+            raise HTTPException(422, "Replay requires one approval and no existing reminder")
+        approval = approvals[0]["id"]
+        incoming = [edge for edge in graph["edges"] if edge["target"] == approval]
+        if len(incoming) != 1:
+            raise HTTPException(422, "Replay requires one incoming edge to the approval")
+        incoming[0]["target"] = "reminder"
+        graph["edges"].append(dict(source="reminder", target=approval))
+        graph["nodes"].append(dict(id="reminder", kind="notify",
+                                   label="Reminder before approval",
+                                   detail="Queue an in-app reminder immediately before review"))
+        return {"graph": Graph.model_validate(graph), "summary": "Queue a sandbox reminder before approval"}
+
+    @app.get("/api/credits")
+    def credits(request: Request, token: Annotated[str, Depends(reviewer_token)]):
+        expected = os.getenv("MYFLOW_LIVE_TOKEN")
+        if not expected or not secrets.compare_digest(expected.encode(), token.encode()):
+            return {"mode": "offline replay"}
+        return {**guard.summary(), "local_reviewer": local_reviewer(request)}
+
+    @app.post("/api/live/compile")
+    def compile_graph(data: Instruction, token: Annotated[str, Depends(limited_reviewer)]):
+        if data.graph is None:
+            sarvam.authorize(token)
+            exam = exam_workflow(data.text)
+            if exam is not None:
+                return exam
+        return sarvam.compile(token, data.text, data.graph.model_dump() if data.graph else None)
+
+    @app.post("/api/live/speak")
+    def speak(data: Speech, token: Annotated[str, Depends(limited_reviewer)]):
+        return sarvam.speak(token, data.text, data.language)
+
+    @app.post("/api/live/translate-label")
+    def translate_label(data: LabelTranslation, token: Annotated[str, Depends(limited_reviewer)]):
+        if not re.fullmatch(r"[A-Za-z][A-Za-z '\-]{0,99}", data.label):
+            raise HTTPException(422, "Translate a plain English label without identifiers")
+        return sarvam.translate_label(token, data.label, data.target)
+
+    @app.post("/api/live/parse-document")
+    def parse_pdf(document: Annotated[UploadFile, File()],
+                  language: Annotated[Language, Form()],
+                  token: Annotated[str, Depends(limited_reviewer)]):
+        content = document.file.read(1_000_001)
+        if document.content_type != "application/pdf" or len(content) > 1_000_000:
+            raise HTTPException(415, "Choose a one-page PDF under 1 MB")
+        return parse_document(guard, token, normalize_pdf(content), language)
+
+    def read_clip(clip):
+        formats = {"audio/webm": ("clip.webm", b"\x1a\x45\xdf\xa3"),
+                   "audio/wav": ("clip.wav", b"RIFF")}
+        mime = (clip.content_type or "").split(";")[0]
+        content = clip.file.read(2_000_001)
+        if mime not in formats or len(content) > 2_000_000 or not content.startswith(formats[mime][1]):
+            raise HTTPException(415, "Choose a WebM or WAV clip under 2 MB")
+        return content, formats[mime][0], mime
+
+    @app.post("/api/live/transcribe")
+    def transcribe(clip: Annotated[UploadFile, File()], language: Annotated[Language, Form()],
+                   token: Annotated[str, Depends(limited_reviewer)]):
+        return sarvam.transcribe(token, *read_clip(clip), language)
+
+    @app.post("/api/live/dictate")
+    def dictate(clip: Annotated[UploadFile, File()], language: Annotated[Language, Form()],
+                token: Annotated[str, Depends(limited_reviewer)]):
+        return sarvam.dictate(token, *read_clip(clip), language)
+
+    @app.post("/api/live/review")
+    def review(data: Instruction, token: Annotated[str, Depends(limited_reviewer)]):
+        return sarvam.review(token, data.text, data.graph.model_dump() if data.graph else None)
+
+    app.mount("/", StaticFiles(directory=Path(__file__).parent / "web", html=True), name="web")
+    return app
+
+
+app = create_app()

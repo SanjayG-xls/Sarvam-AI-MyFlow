@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 190" width="1200" height="190">
+<title>Record, review, compile, and run</title>
+<rect width="1200" height="190" rx="20" fill="#FAF2E5"/>
+<g stroke="#1B2638" stroke-width="2.5"><rect x="35" y="42" width="240" height="106" rx="12" fill="#AACCFC"/><rect x="330" y="42" width="240" height="106" rx="12" fill="#FFFCF7"/><rect x="625" y="42" width="240" height="106" rx="12" fill="#FFC24B"/><rect x="920" y="42" width="240" height="106" rx="12" fill="#9DD9B9"/></g>
+<path d="M282 95h39m-7-7 7 7-7 7m263-7h39m-7-7 7 7-7 7m263-7h39m-7-7 7 7-7 7" stroke="#1B2638" fill="none" stroke-width="3"/>
+<g text-anchor="middle" font-family="system-ui, sans-serif" fill="#1B2638"><g font-size="28" font-weight="750"><text x="155" y="87">Record</text><text x="450" y="87">Review</text><text x="745" y="87">Compile</text><text x="1040" y="87">Run</text></g><g font-size="19"><text x="155" y="119">Saaras transcription</text><text x="450" y="119">Editable transcript</text><text x="745" y="119">105B and validation</text><text x="1040" y="119">Sandbox execution</text></g></g>
+</svg>
