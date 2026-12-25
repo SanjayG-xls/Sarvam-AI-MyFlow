@@ -1,6 +1,10 @@
 # Deployment
 
-The [quickstart](../README.md#quickstart) uses Python 3.12 and SQLite. Docker Compose binds the port to loopback and persists SQLite in a named volume. A public service has not been provisioned.
+The [quickstart](../README.md#quickstart) uses Python 3.12 and SQLite. Docker Compose binds the port to loopback and persists SQLite in a named volume. A public FastAPI service has not been provisioned.
+
+## GitHub Pages demo
+
+[Open the browser sandbox](https://sanjayg-xls.github.io/Sarvam-AI-MyFlow/). GitHub Actions publishes the files in [site/](../site/) with the shared banner and logo. The demo runs the example approval, revision, and reminder actions entirely in the browser. It has no API keys, provider calls, or remote workflow storage.
 
 ## Local reviewer mode
 

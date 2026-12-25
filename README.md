@@ -17,10 +17,10 @@ Describe a procedure by voice or text. MyFlow turns it into a visual workflow th
 
 Built for the **Open Initiative** track of [Sarvam AI Year-End Hackathon 2026](https://www.sarvam.ai/year-end-hackathon).
 
-[Try locally](#quickstart) · [See it in action](#see-it-in-action) · [Sarvam integrations](#built-with-sarvam-ai) · [Architecture](#architecture) · [Test evidence](docs/TEST_REPORT.md)
+[Live browser demo](https://sanjayg-xls.github.io/Sarvam-AI-MyFlow/) · [Try locally](#quickstart) · [See it in action](#see-it-in-action) · [Sarvam integrations](#built-with-sarvam-ai) · [Architecture](#architecture) · [Test evidence](docs/TEST_REPORT.md)
 
 > [!TIP]
-> Start with **offline replay** to explore the workflow builder, approval flow and outbox without an API key. Use **live reviewer mode** with your own server-side Sarvam key to try actual AI requests. Hosted deployment is pending.
+> The **GitHub Pages demo** runs the event approval example in your browser. Run MyFlow locally to use the full workflow builder and live reviewer mode with your own server-side Sarvam key.
 
 ## See it in action
 

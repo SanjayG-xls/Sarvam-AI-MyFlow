@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>MyFlow · Workflow sandbox</title>
+<link rel="icon" href="./brand.svg">
+<link rel="stylesheet" href="./showcase.css">
+<script src="./showcase.js" defer></script>
+</head>
+<body>
+<header class="top"><a class="brand" href="./"><img src="./brand.svg" alt=""> MyFlow</a><a href="https://github.com/SanjayG-xls/Sarvam-AI-MyFlow">Source on GitHub</a></header>
+<main>
+<h1 class="sr-only">MyFlow. Speak it. Build it. Automate it.</h1>
+<img class="hero" src="./hero.svg" alt="" width="1600" height="500">
+<p class="intro">Turn a procedure into a workflow you can inspect, edit, and run. Try the event approval example below.</p>
+<section class="sandbox" aria-labelledby="demo-heading">
+<div class="section-header"><div><p class="mode">Browser sandbox</p><h2 id="demo-heading">Event request approval</h2></div><button id="reset" class="secondary" type="button" hidden>Reset</button></div>
+<p class="intro">This public demo runs a sample workflow in your browser. Live Sarvam and the Python workflow builder are available through the local setup.</p>
+<div class="studio">
+<section class="graph" aria-label="Workflow graph">
+<div class="tile trigger" id="intake">Form submitted</div>
+<div class="arrow" aria-hidden="true">↓</div>
+<div id="reminder" hidden><div class="tile reminder">Record reminder</div><div class="arrow" aria-hidden="true">↓</div></div>
+<div class="tile approval" id="review">Coordinator approval</div>
+<div class="arrow" aria-hidden="true">↓</div>
+<div class="tile decision">Approved?</div>
+<div class="branches">
+<div><div class="arrow" aria-hidden="true">↙</div><div class="tile success" id="yes"><small>Yes</small>Send confirmation</div></div>
+<div><div class="arrow" aria-hidden="true">↘</div><div class="tile revision" id="no"><small>No</small>Send revision request</div></div>
+</div>
+</section>
+<section class="console" aria-label="Sandbox controls">
+<h3>Try a run</h3>
+<form id="run"><label for="request">Sample event</label><input id="request" maxlength="100" value="Campus robotics showcase" required><button type="submit" class="primary">Start test run</button></form>
+<button id="add-reminder" class="secondary" type="button">Add reminder before approval</button>
+<div id="controls" class="actions" hidden><button id="approve" class="primary" type="button">Approve</button><button id="revise" class="secondary" type="button">Request revisions</button></div>
+<h3>Timeline</h3>
+<ol id="timeline"></ol>
+<p id="status" role="status">Ready to test.</p>
+<div id="outbox" hidden><h3>Sandbox outbox</h3><ul id="outputs"></ul></div>
+</section>
+</div>
+</section>
+<section class="more"><h2>Explore the full builder</h2><p>See the workflow canvas, transcript review, and verified Sarvam integrations in the repository.</p><a href="https://github.com/SanjayG-xls/Sarvam-AI-MyFlow#quickstart">Local setup</a> <a href="https://github.com/SanjayG-xls/Sarvam-AI-MyFlow#see-it-in-action">Product walkthrough</a></section>
+</main>
+</body>
+</html>
