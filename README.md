@@ -22,6 +22,12 @@ Built for the **Open Initiative** track of [Sarvam AI Year-End Hackathon 2026](h
 > [!TIP]
 > The **GitHub Pages demo** runs the event approval example in your browser. Run MyFlow locally to use the full workflow builder and live reviewer mode with your own server-side Sarvam key.
 
+<p align="center">
+  <a href="https://sanjayg-xls.github.io/Sarvam-AI-MyFlow/">
+    <img src="assets/readme/open-demo.svg" width="540" alt="Launch the live MyFlow demo on GitHub Pages">
+  </a>
+</p>
+
 ## See it in action
 
 ![MyFlow's event-request workflow with a form trigger, coordinator review step, and approval and revision branches](assets/readme/builder.webp)
