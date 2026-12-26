@@ -195,7 +195,8 @@ def create_app(db_path=None):
 
     @app.get("/api/templates")
     def templates():
-        return TEMPLATES
+        exam = exam_workflow("Create an exam pass-fail workflow at 50%")
+        return [*TEMPLATES, exam.graph]
 
     @app.get("/api/workflows")
     def workflows(request: Request):
@@ -224,6 +225,9 @@ def create_app(db_path=None):
     @app.post("/api/replay")
     def replay(data: Instruction):
         if data.graph is None:
+            exam = exam_workflow(data.text)
+            if exam is not None:
+                return exam
             return {"graph": TEMPLATES[0], "summary": "Saved event request example"}
         if not re.search(r"reminder", data.text, re.I):
             raise HTTPException(422, "Try “Add a reminder before approval” in offline replay.")

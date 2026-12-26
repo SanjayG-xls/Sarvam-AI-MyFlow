@@ -46,6 +46,21 @@ def test_bengali_cutoff_clarification(tmp_path):
         assert run["outbox"][0]["message"] == expected
 
 
+def test_offline_exam_template_and_custom_cutoff(tmp_path):
+    with TestClient(create_app(tmp_path / "offline.sqlite")) as client:
+        assert client.get("/api/templates").json()[-1]["title"] == "Examination pass/fail"
+        instruction = "Create an exam pass-fail workflow"
+        assert client.post("/api/replay", json={"text": instruction}).json()["status"] == "needs_clarification"
+        graph = client.post("/api/replay", json={
+            "text": instruction + "\nMy answer: 60%",
+        }).json()["graph"]
+        for score, expected in [(59, "Fail"), (60, "Pass")]:
+            run = client.post("/api/runs", json={
+                "graph": graph, "request": "Exam test", "score": score,
+            }).raise_for_status().json()
+            assert run["outbox"][0]["message"] == expected
+
+
 def test_emergency_shutdown_blocks_transport(guard, monkeypatch):
     monkeypatch.setenv("MYFLOW_LIVE_ENABLED", "0")
     def unexpected(_):
