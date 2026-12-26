@@ -19,6 +19,43 @@ from myflow.store import Store
 from myflow.templates import TEMPLATES
 
 
+def test_signed_session_survives_restart_and_rejects_tampering(tmp_path):
+    database = tmp_path / "session.sqlite"
+    with TestClient(create_app(database)) as client:
+        saved = client.post("/api/workflows", json={
+            "graph": TEMPLATES[0].model_dump(),
+        })
+        assert saved.status_code == 200
+        cookie = client.cookies["myflow"]
+    with TestClient(create_app(database), cookies={"myflow": cookie}) as client:
+        assert len(client.get("/api/workflows").json()) == 1
+    replacement = "0" if cookie[-1] != "0" else "1"
+    with TestClient(create_app(database), cookies={"myflow": cookie[:-1] + replacement}) as client:
+        response = client.get("/api/workflows")
+        assert response.json() == []
+        assert "myflow=" in response.headers["set-cookie"]
+
+
+def test_bengali_cutoff_clarification(tmp_path):
+    instruction = "পরীক্ষার পাস-ফেল ফ্লোচার্ট তৈরি করুন।"
+    assert exam_workflow(instruction).status == "needs_clarification"
+    graph = exam_workflow(instruction + "\nMy answer: ৫০").graph
+    store = Store(tmp_path / "bengali.sqlite")
+    for score, expected in [(49, "Fail"), (50, "Pass"), (51, "Pass")]:
+        run = store.start("tester", graph, "Synthetic exam", None, score)
+        assert run["outbox"][0]["message"] == expected
+
+
+def test_emergency_shutdown_blocks_transport(guard, monkeypatch):
+    monkeypatch.setenv("MYFLOW_LIVE_ENABLED", "0")
+    def unexpected(_):
+        pytest.fail("Emergency shutdown contacted Sarvam")
+    with pytest.raises(HTTPException) as error:
+        Sarvam(guard, httpx.MockTransport(unexpected)).speak("reviewer", "Hello")
+    assert error.value.status_code == 503
+    assert guard.summary()["estimated_reserved"] == 0
+
+
 @pytest.mark.parametrize("choice,output", [("yes", "Send confirmation"), ("no", "Send revision request")])
 def test_restart_and_branch(tmp_path, choice, output):
     path = tmp_path / "db.sqlite"

@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import os
 import re
 import secrets
@@ -5,6 +7,7 @@ import time
 from pathlib import Path
 from typing import Annotated, Literal
 from uuid import uuid4
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
@@ -57,16 +60,19 @@ class Decision(Strict):
 
 
 def exam_workflow(instruction):
-    if not (re.search(r"\b(?:exam\w*|test scores?)\b", instruction, re.I)
-            and re.search(r"\bpass\s*[-/– ]\s*fail\b", instruction, re.I)):
+    english = (re.search(r"\b(?:exam\w*|test scores?)\b", instruction, re.I)
+               and re.search(r"\bpass\s*[-/– ]\s*fail\b", instruction, re.I))
+    bengali = re.search(r"পরীক্ষা[^।\n]*পাস\s*[-/– ]\s*ফেল", instruction)
+    if not (english or bengali):
         return None
     answer = instruction.rsplit("My answer:", 1)[-1].strip()
-    percentages = re.findall(r"(?<![\d.-])(\d{1,3}(?:\.\d+)?)\s*(?:%|percent\b)", answer, re.I)
+    percentages = re.findall(r"(?<![\d.-])(\d{1,3}(?:\.\d+)?)\s*(?:%|percent\b|শতাংশ)", answer, re.I)
     if not percentages and "My answer:" in instruction and re.fullmatch(r"\d{1,3}(?:\.\d+)?", answer):
         percentages = [answer]
     if not percentages or float(percentages[-1]) > 100:
         return Compilation(status="needs_clarification",
-                           questions=["What score percentage is required to pass? Enter a percentage."],
+                           questions=["পাস করতে কত শতাংশ নম্বর প্রয়োজন?" if bengali else
+                                      "What score percentage is required to pass? Enter a percentage."],
                            summary="Set the examination pass threshold.")
     threshold = float(percentages[-1])
     graph = Graph.model_validate({
@@ -90,13 +96,33 @@ def exam_workflow(instruction):
 
 def create_app(db_path=None):
     app = FastAPI(title="MyFlow", docs_url=None, redoc_url=None, openapi_url=None)
-    store = Store(db_path or os.getenv("MYFLOW_DB", "data/myflow.sqlite"))
+    production = os.getenv("MYFLOW_ENV") == "production"
+    database = db_path or os.getenv("DATABASE_URL") or os.getenv("MYFLOW_DB", "data/myflow.sqlite")
+    public_origin = (os.getenv("MYFLOW_PUBLIC_ORIGIN") or os.getenv("RENDER_EXTERNAL_URL", "")).rstrip("/")
+    if production:
+        origin = urlsplit(public_origin)
+        if (origin.scheme != "https" or not origin.hostname or origin.path or origin.query
+                or origin.fragment or origin.username or origin.password):
+            raise RuntimeError("Production requires an exact HTTPS public origin")
+        if not str(database).startswith(("postgresql://", "postgres://")):
+            raise RuntimeError("Production requires durable PostgreSQL storage")
+        if os.getenv("MYFLOW_LIVE_ENABLED") not in {"0", "1"}:
+            raise RuntimeError("Explicitly configure production live AI access")
+    store = Store(database)
+    with store.transaction() as db:
+        db.execute("INSERT INTO session_keys VALUES (1, ?) ON CONFLICT (id) DO NOTHING", (secrets.token_bytes(32),))
+        session_key = db.execute("SELECT secret FROM session_keys WHERE id=1").fetchone()[0]
+
+    def sign_session(owner, issued):
+        payload = f"{owner}.{issued}"
+        signature = hmac.new(session_key, payload.encode("ascii"), hashlib.sha256).hexdigest()
+        return f"{payload}.{signature}"
     guard = CreditGuard(store)
     sarvam = Sarvam(guard)
 
     def local_reviewer(request: Request):
         return (
-            os.getenv("MYFLOW_LOCAL_REVIEWER") == "1"
+            not production and os.getenv("MYFLOW_LOCAL_REVIEWER") == "1"
             and request.client is not None
             and request.client.host in {"127.0.0.1", "::1"}
             and request.url.hostname in {"127.0.0.1", "::1", "localhost"}
@@ -111,9 +137,6 @@ def create_app(db_path=None):
         sarvam.authorize(token)
         now = int(time.time()) // 60
         with store.transaction() as db:
-            db.execute("""CREATE TABLE IF NOT EXISTS live_requests (
-                minute INTEGER, scope TEXT, count INTEGER, PRIMARY KEY (minute, scope)
-            )""")
             db.execute("DELETE FROM live_requests WHERE minute < ?", (now - 1,))
             for scope, cap in (("global", 20), (request.state.owner, 8)):
                 count = db.execute("SELECT count FROM live_requests WHERE minute=? AND scope=?",
@@ -128,21 +151,35 @@ def create_app(db_path=None):
     @app.middleware("http")
     async def protect(request: Request, call_next):
         origin = request.headers.get("origin")
-        if origin and origin not in (f"http://{request.headers.get('host')}",
-                                    f"https://{request.headers.get('host')}"):
+        allowed_origins = (public_origin,) if production else (
+            f"http://{request.headers.get('host')}", f"https://{request.headers.get('host')}",
+        )
+        if ((origin and origin not in allowed_origins)
+                or (production and request.method == "POST" and origin != public_origin)):
             return JSONResponse({"detail": "Origin denied"}, 403)
         if request.method == "POST":
             size = request.headers.get("content-length", "")
             if not size.isdecimal() or int(size) > 2_200_000:
                 return JSONResponse({"detail": "Request exceeds upload limits"}, 413)
-        owner = request.cookies.get("myflow")
-        fresh = not owner or not re.fullmatch(r"[a-f0-9]{32}", owner)
+        cookie = request.cookies.get("myflow", "")
+        now = int(time.time())
+        match = re.fullmatch(r"([a-f0-9]{32})\.([0-9]{1,12})\.[a-f0-9]{64}", cookie)
+        fresh = True
+        owner = None
+        if match:
+            owner, issued = match.groups()
+            fresh = not (0 <= now - int(issued) < 86400
+                         and hmac.compare_digest(cookie, sign_session(owner, issued)))
         request.state.owner = uuid4().hex if fresh else owner
         response = await call_next(request)
         if fresh:
-            response.set_cookie("myflow", request.state.owner, httponly=True, samesite="strict",
-                                secure=os.getenv("MYFLOW_SECURE_COOKIE") == "1", max_age=86400)
+            response.set_cookie("myflow", sign_session(request.state.owner, now), httponly=True, samesite="strict",
+                                secure=production or os.getenv("MYFLOW_SECURE_COOKIE") == "1", max_age=86400)
         response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Permissions-Policy"] = "microphone=(self), camera=(), geolocation=()"
+        if production:
+            response.headers["Strict-Transport-Security"] = "max-age=31536000"
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
             "media-src 'self' data: blob:; frame-ancestors 'none'; object-src 'none'"
@@ -151,6 +188,7 @@ def create_app(db_path=None):
             response.headers["Cache-Control"] = "no-store"
         return response
 
+    @app.get("/health")
     @app.get("/api/health")
     def health():
         return {"status": "ok"}

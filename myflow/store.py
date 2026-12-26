@@ -13,7 +13,9 @@ from .schema import Graph
 class Store:
     def __init__(self, path):
         self.path = path
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        self.postgres = str(path).startswith(("postgresql://", "postgres://"))
+        if not self.postgres:
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
         with self.transaction() as db:
             db.execute("""CREATE TABLE IF NOT EXISTS workflows (
                 owner TEXT, id TEXT, revision INTEGER, graph TEXT, published INTEGER,
@@ -23,9 +25,28 @@ class Store:
             db.execute("""CREATE TABLE IF NOT EXISTS credits (
                 id TEXT PRIMARY KEY, model TEXT, amount REAL, status TEXT,
                 created REAL, evidence TEXT)""")
+            for table in ("workflows", "runs"):
+                if self.postgres:
+                    db.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS created DOUBLE PRECISION NOT NULL DEFAULT 0")
+                elif "created" not in {row["name"] for row in db.execute(f"PRAGMA table_info({table})")}:
+                    db.execute(f"ALTER TABLE {table} ADD COLUMN created REAL NOT NULL DEFAULT 0")
+                    db.execute(f"UPDATE {table} SET created=rowid / 1000000.0")
+            binary = "BYTEA" if self.postgres else "BLOB"
+            db.execute(f"CREATE TABLE IF NOT EXISTS session_keys (id INTEGER PRIMARY KEY, secret {binary} NOT NULL)")
+            db.execute("""CREATE TABLE IF NOT EXISTS live_requests (
+                minute INTEGER, scope TEXT, count INTEGER, PRIMARY KEY (minute, scope))""")
 
     @contextmanager
     def transaction(self):
+        if self.postgres:
+            import psycopg
+
+            with psycopg.connect(self.path, connect_timeout=5, row_factory=postgres_row) as conn:
+                # Serialize short read-modify-write transactions across app replicas.
+                conn.execute("SET LOCAL lock_timeout = '5s'")
+                conn.execute("SELECT pg_advisory_xact_lock(641508207)")
+                yield PostgresQueries(conn)
+            return
         db = sqlite3.connect(self.path, timeout=10)
         db.row_factory = sqlite3.Row
         try:
@@ -47,15 +68,15 @@ class Store:
             ).fetchone()[0]
             if revision != base:
                 raise HTTPException(409, "Workflow changed. Reload before saving.")
-            db.execute("INSERT INTO workflows VALUES(?,?,?,?,?)",
-                       (owner, workflow_id, revision + 1, graph.model_dump_json(), publish))
+            db.execute("INSERT INTO workflows (owner,id,revision,graph,published,created) VALUES(?,?,?,?,?,?)",
+                       (owner, workflow_id, revision + 1, graph.model_dump_json(), int(publish), time.time()))
             return dict(id=workflow_id, revision=revision + 1, published=publish, graph=graph)
 
     def workflows(self, owner):
         with self.transaction() as db:
             rows = db.execute("""SELECT * FROM workflows w WHERE owner=? AND revision=(
                 SELECT max(revision) FROM workflows WHERE owner=w.owner AND id=w.id)
-                ORDER BY rowid DESC""", (owner,)).fetchall()
+                ORDER BY created DESC, id DESC""", (owner,)).fetchall()
             return [dict(id=r["id"], revision=r["revision"], published=bool(r["published"]),
                          graph=json.loads(r["graph"])) for r in rows]
 
@@ -73,12 +94,13 @@ class Store:
                        cursor=trigger, status="running", timeline=[], outbox=[], decision=None,
                        score=score)
             advance(run)
-            db.execute("INSERT INTO runs VALUES(?,?,?)", (owner, run_id, json.dumps(run)))
+            db.execute("INSERT INTO runs (owner,id,state,created) VALUES(?,?,?,?)",
+                       (owner, run_id, json.dumps(run), time.time()))
             return run
 
     def runs(self, owner):
         with self.transaction() as db:
-            rows = db.execute("SELECT state FROM runs WHERE owner=? ORDER BY rowid DESC",
+            rows = db.execute("SELECT state FROM runs WHERE owner=? ORDER BY created DESC, id DESC",
                               (owner,)).fetchall()
             return [self.refresh(db, owner, json.loads(row[0])) for row in rows]
 
@@ -111,6 +133,26 @@ class Store:
                 raise HTTPException(409, "This action is no longer available")
             self.update(db, owner, run)
             return run
+
+
+class PostgresQueries:
+    def __init__(self, connection):
+        self.connection = connection
+
+    def execute(self, sql, params=()):
+        return self.connection.execute(sql.replace("?", "%s"), params)
+
+
+class IndexedRow(dict):
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return tuple(self.values())[key]
+        return super().__getitem__(key)
+
+
+def postgres_row(cursor):
+    names = tuple(column.name for column in cursor.description or ())
+    return lambda values: IndexedRow(zip(names, values))
 
 
 def advance(run):

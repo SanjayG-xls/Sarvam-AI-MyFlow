@@ -2,6 +2,9 @@
 .git
 .venv
 .tools
+.neon
+.agents
+node_modules
 data
 __pycache__
 .pytest_cache

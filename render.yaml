@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: myflow
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: MYFLOW_ENV
+        value: production
+      - key: MYFLOW_LOCAL_REVIEWER
+        value: "0"
+      - key: MYFLOW_LIVE_ENABLED
+        value: "0"
+      - key: DATABASE_URL
+        sync: false
+      - key: MYFLOW_PUBLIC_ORIGIN
+        sync: false

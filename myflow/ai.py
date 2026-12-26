@@ -79,6 +79,8 @@ class Sarvam:
 
     @staticmethod
     def authorize(token):
+        if os.getenv("MYFLOW_LIVE_ENABLED", "1") != "1":
+            raise HTTPException(503, "Live AI is disabled")
         expected = os.getenv("MYFLOW_LIVE_TOKEN")
         key = os.getenv("SARVAM_API_KEY")
         if not key or not expected or not secrets.compare_digest(token.encode(), expected.encode()):
