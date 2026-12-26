@@ -17,14 +17,14 @@ Describe a procedure by voice or text. MyFlow turns it into a visual workflow th
 
 Built for the **Open Initiative** track of [Sarvam AI Year-End Hackathon 2026](https://www.sarvam.ai/year-end-hackathon).
 
-[Live browser demo](https://sanjayg-xls.github.io/Sarvam-AI-MyFlow/) · [Try locally](#quickstart) · [See it in action](#see-it-in-action) · [Sarvam integrations](#built-with-sarvam-ai) · [Architecture](#architecture) · [Test evidence](docs/TEST_REPORT.md)
+[Open hosted MyFlow](https://myflow-g5cr.onrender.com/) · [GitHub Pages demo](https://sanjayg-xls.github.io/Sarvam-AI-MyFlow/) · [Try locally](#quickstart) · [See it in action](#see-it-in-action) · [Sarvam integrations](#built-with-sarvam-ai) · [Architecture](#architecture)
 
 > [!TIP]
-> The **GitHub Pages demo** runs the event approval example in your browser. Run MyFlow locally to use the full workflow builder and live reviewer mode with your own server-side Sarvam key.
+> The **hosted sandbox** includes the workflow builder and persists runs in PostgreSQL. Live AI is disabled on the public service. The **GitHub Pages demo** is a browser-only fallback for the event approval example.
 
 <p align="center">
-  <a href="https://sanjayg-xls.github.io/Sarvam-AI-MyFlow/">
-    <img src="assets/readme/open-demo.svg" width="540" alt="Launch the live MyFlow demo on GitHub Pages">
+  <a href="https://myflow-g5cr.onrender.com/">
+    <img src="assets/readme/open-demo.svg" width="540" alt="Launch the hosted MyFlow workflow sandbox">
   </a>
 </p>
 
@@ -215,7 +215,7 @@ The Docker Compose configuration is intended for localhost and uses a persistent
 - [Deployment and reviewer setup](docs/DEPLOYMENT.md)
 - [Demo script](docs/DEMO_SCRIPT.md)
 
-The offline walkthrough demonstrates the local sandbox. Hosted deployment, broader native-language QA, and license selection remain pending. [Pre-deployment report](docs/PRE_DEPLOYMENT_REPORT.md)
+The hosted sandbox has passed HTTPS and workflow smoke tests. Live AI remains disabled. Broader native-language QA and license selection are pending. [Production verification](docs/PRODUCTION_VERIFICATION.md)
 
 ---
 

@@ -11,6 +11,6 @@
 | Seven Sarvam integrations | PARTIALLY VERIFIED | Prior live evidence preserved. No new provider calls. |
 | Full multilingual coverage | PARTIALLY VERIFIED | Existing synthetic evidence. Native-speaker checks and broader cases pending. |
 | Durable database implementation | PASS | PostgreSQL and SQLite supported. PostgreSQL workflow, signed session and credit state survived app and database restarts. SQLite import verified on a new database. |
-| Hosted database and full application | BLOCKED | Authenticated Neon and Render access needed. GitHub Pages remains the public fallback. |
-| Production security | PARTIALLY VERIFIED | Local production-origin, secure-cookie, session isolation, shutdown and budget tests passed. Verify HTTPS and the same controls on the public host. |
+| Hosted database and public sandbox | PASS | [Hosted checks](PRODUCTION_VERIFICATION.md) passed with live AI disabled. GitHub Pages remains available. |
+| Production security | PARTIALLY VERIFIED | HTTPS, secure cookies, origin enforcement, session isolation and live shutdown verified. Controlled live reviewer access remains disabled. |
 | Bengali cutoff | PASS | An offline Bengali fixture asked for a threshold and executed 49, 50 and 51 against Bengali digits for 50. |

@@ -5,6 +5,6 @@
   <rect x="24" y="20" width="61" height="61" rx="13" fill="#FFC24B"/>
   <path d="M48 36v29l23-14.5z" fill="#1B2638"/>
   <text x="109" y="49" fill="#fff" font-family="system-ui, sans-serif" font-size="30" font-weight="800">Launch live demo</text>
-  <text x="110" y="73" fill="#fff" font-family="system-ui, sans-serif" font-size="15">Try the workflow sandbox on GitHub Pages</text>
+  <text x="110" y="73" fill="#fff" font-family="system-ui, sans-serif" font-size="15">Open the hosted MyFlow workflow sandbox</text>
   <path d="M481 65l28-28m-21 0h21v21" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
 </svg>
