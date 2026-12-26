@@ -613,7 +613,9 @@ $("#dock").addEventListener("submit",event=>{
     if (live() && !window.confirm("Send this instruction and the current graph to Sarvam?")) return;
     const current=state.graph;
     const startsNew=/^\s*(?:please\s+)?(?:create|build|make|design)\b/i.test(text);
-    const creating=state.creating || startsNew;
+    const examRequest=!live() && /\b(?:exam\w*|test scores?)\b/i.test(text)
+      && /\bpass\s*[-/– ]\s*fail\b/i.test(text);
+    const creating=state.creating || startsNew || examRequest;
     state.creating=creating;
     notice(live()?"Compiling with Sarvam…":"Loading saved replay…");
     const result=await api(live()?"live/compile":"replay",{text,graph:creating?null:current});
