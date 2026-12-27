@@ -1,0 +1,162 @@
+/* Existing MyFlow surfaces layered over the shared Mosaic palette. */
+:root {
+  --mf-panel: var(--mf-surface);
+  --mf-panel-border: var(--mf-border);
+  --mf-canvas: var(--mf-bg);
+  --mf-creation-dot: var(--mf-dot);
+  --mf-creation-action: var(--mf-action);
+  --mf-mic-inner: var(--mf-brand-tint);
+  --mf-mic-outer: var(--mf-lilac);
+  --mf-notice: var(--mf-peach);
+  --mf-notice-border: var(--mf-peach-line);
+  --mf-notice-ink: var(--mf-peach-ink);
+  --mf-node-lilac: var(--mf-lilac);
+  --mf-node-peach: var(--mf-peach);
+  --mf-node-sage: var(--mf-sage);
+  --mf-node-danger: var(--mf-danger-bg);
+  --mf-sample-sage: var(--mf-sage);
+  --mf-sample-peach: var(--mf-peach);
+  --mf-node-icon: var(--mf-halo);
+  --mf-node-shadow: #03081475;
+  --mf-dock-shadow: #03081460;
+  --mf-panel-shadow: #03081460;
+  --mf-creation-shadow: #03081460;
+  --mf-action-shadow: #152e78;
+  --mf-recording: #9c3046;
+  --mf-recording-halo: var(--mf-danger-bg);
+  --mf-tour-scrim: var(--mf-scrim);
+  --mf-tour-glow: var(--mf-halo);
+}
+:root[data-mf-theme="light"] {
+  --mf-bg: #faf2e5;
+  --mf-ink: #1b2638;
+  --mf-secondary: #475569;
+  --mf-action: #2558dc;
+  --mf-rail: #1742be;
+  --mf-rail-active: #315ad3;
+  --mf-border: #d9d0c4;
+  --mf-panel: #fcf9f3;
+  --mf-panel-border: #ddd3c4;
+  --mf-canvas: #fbf3e6;
+  --mf-creation-dot: #dacbbb;
+  --mf-creation-action: #1643d4;
+  --mf-mic-inner: #cbd6fb;
+  --mf-mic-outer: #e9edfa;
+  --mf-dot: #c8b9a588;
+  --mf-raised: #fff8ef;
+  --mf-notice: #fff7d6;
+  --mf-notice-border: #dac78d;
+  --mf-notice-ink: var(--mf-ink);
+  --mf-node-lilac: #b5d5fb;
+  --mf-node-peach: #ffc24b;
+  --mf-node-sage: #9dd9b9;
+  --mf-node-danger: #ffb8a5;
+  --mf-sample-sage: #e6edd9;
+  --mf-sample-peach: #f8e2cc;
+  --mf-node-icon: #ffffff57;
+  --mf-node-shadow: #1b263838;
+  --mf-dock-shadow: #b6a89570;
+  --mf-panel-shadow: #d9d0c488;
+  --mf-creation-shadow: #513f2113;
+  --mf-action-shadow: #133ba3;
+  --mf-wire: #27364a;
+  --mf-ring: #2458dc;
+  --mf-recording: #a42037;
+  --mf-recording-halo: #e86c5260;
+  --mf-tour-scrim: #392f2848;
+  --mf-tour-glow: #faf8ee;
+}
+[data-mf-app] :focus-visible { outline-color: var(--mf-ring); }
+[data-mf-app] ::selection { background: var(--mf-brand-tint); color: var(--mf-ink); }
+[data-mf-app] dialog { color: var(--mf-ink); }
+#notice:not(:empty) { color: var(--mf-notice-ink); }
+#arrow polygon { fill: var(--mf-wire); }
+[data-mf-theme="dark"] :is(input,select,textarea,button):not(.node,:disabled) {
+  border-color: var(--mf-control);
+}
+[data-mf-theme="dark"] .sidebar button:not(:disabled) { border-color: transparent; }
+[data-mf-theme="dark"] #dock input { border: 0; }
+[data-mf-theme="dark"] .mic:not(:disabled) { border: 0; }
+[data-mf-theme="dark"] :is(.node,.tile) { border-color: var(--mf-control); }
+[data-mf-theme="dark"] :is(.node[data-kind=form],.node[data-kind=manual],.tile.trigger) { color: var(--mf-lilac-ink); border-color: var(--mf-lilac-line); }
+[data-mf-theme="dark"] :is(.node[data-kind=approval],.tile.approval,.tile.reminder) { color: var(--mf-peach-ink); border-color: var(--mf-peach-line); }
+[data-mf-theme="dark"] :is(.node[data-kind=notify],.node[data-kind=record],.tile.success,.outbox) { color: var(--mf-sage-ink); }
+[data-mf-theme="dark"] :is(.node[data-id=no],.tile.revision) { color: var(--mf-danger); }
+[data-mf-theme="dark"] .node[data-id=no] { background: var(--mf-node-danger); }
+[data-mf-theme="dark"] .workspace, [data-mf-theme="dark"] .graph {
+  background-color: var(--mf-bg);
+}
+[data-mf-theme="dark"] .graph {
+  background-image: radial-gradient(var(--mf-dot) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+[data-mf-theme="dark"] .appearance { background: var(--mf-raised); }
+[data-mf-theme="dark"] .tile.active { outline-color: var(--mf-ring); }
+[data-mf-theme="dark"] #recording-wave i { background: var(--mf-wave); }
+
+.appearance {
+  margin: 0 0 20px;
+  padding: 14px;
+  min-inline-size: 0;
+  border: 1px solid var(--mf-border);
+  border-radius: 12px;
+}
+.appearance legend { padding-inline: 6px; font-weight: 800; }
+.appearance-options, .appearance-pointer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.appearance-options { margin-bottom: 12px; }
+.appearance button {
+  min-height: 44px;
+  padding-inline: 12px;
+  color: var(--mf-ink);
+  background: var(--mf-surface);
+  border: 1px solid var(--mf-control);
+}
+.appearance button[aria-pressed=true] {
+  color: var(--mf-on-action);
+  background: var(--mf-action);
+}
+.appearance button span { margin-inline-end: 5px; }
+.appearance-pointer label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+}
+.appearance-pointer input { inline-size: 1.2em; margin: 0; }
+.appearance-pointer select {
+  min-height: 44px;
+  width: auto;
+  font: inherit;
+  color: var(--mf-ink);
+  background: var(--mf-surface);
+  border: 1px solid var(--mf-control);
+  border-radius: 8px;
+  padding-inline: 6px;
+}
+.showcase-appearance { margin-block: 0 12px; }
+.showcase-appearance summary { width: fit-content; padding-block: 10px; }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.sidebar,.creation-card,#inspector,#page,.sandbox,.console,.appearance) {
+    transition: border-color var(--mf-duration) var(--mf-curve);
+  }
+}
+@media (forced-colors: active) {
+  [data-mf-app] :focus-visible { outline-color: Highlight; }
+  #edges path { stroke: CanvasText; }
+  #arrow polygon, #edges text { fill: CanvasText; }
+  #edges text { stroke: Canvas; }
+  .appearance button[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -4px; }
+}
+
+/* The condition editor remains readable while the tour highlights its node. */
+#inspector.tour-editor { position: relative; z-index: 31; }
+#tour-card { z-index: 32; }
+[data-mf-theme="dark"] .node:is([data-id=no], [data-branch=no]) {
+  color: var(--mf-danger);
+  background: var(--mf-node-danger);
+}

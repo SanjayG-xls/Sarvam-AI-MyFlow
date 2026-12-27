@@ -1,0 +1,69 @@
+/* Mosaic — Daylight / Ink. Map these semantic variables to existing styles.
+   All visual component classes below are optional and scoped to .mf-* names. */
+:root {
+  color-scheme: light;
+  --mf-bg:#fbf3e6; --mf-dot:#d9cdbd; --mf-surface:#fffcf6;
+  --mf-raised:#fffefb; --mf-subtle:#f6eee2; --mf-hover:#efe6d7;
+  --mf-border:#ded4c5; --mf-control:#8e877e;
+  --mf-ink:#101f43; --mf-secondary:#4a566c; --mf-muted:#62697a;
+  --mf-action:#1643d4; --mf-action-hover:#1034ad; --mf-on-action:#fff;
+  --mf-brand:#1643d4; --mf-brand-tint:#e5ecff;
+  --mf-rail:#123bc0; --mf-rail-border:#143eb4; --mf-rail-ink:#fff;
+  --mf-rail-muted:#e3ebff; --mf-rail-active:#ffffff26;
+  --mf-focus:#894000; --mf-ring:#315fde; --mf-wire:#68768f;
+  --mf-sage:#e8efde; --mf-sage-line:#52865b; --mf-sage-ink:#255634;
+  --mf-peach:#ffe9d5; --mf-peach-line:#ba6323; --mf-peach-ink:#834008;
+  --mf-lilac:#e6ebfc; --mf-lilac-line:#667bb9; --mf-lilac-ink:#254394;
+  --mf-danger-bg:#ffe6e3; --mf-danger:#a52a37;
+  --mf-scrim:rgb(16 25 47 / .34); --mf-shadow:0 10px 36px #47351a0c,0 2px 4px #47351a0a;
+  --mf-float-shadow:0 10px 38px #14254d29,0 3px 8px #14254d0d;
+  --mf-halo:rgb(56 101 246 / .11); --mf-wave:#7393f3;
+  --mf-radius:18px; --mf-radius-sm:11px;
+  --mf-curve:cubic-bezier(.22,.68,.26,1); --mf-duration:180ms;
+}
+:root[data-mf-theme="dark"] {
+  color-scheme:dark;
+  --mf-bg:#0e1422; --mf-dot:#293349; --mf-surface:#171f30;
+  --mf-raised:#202b40; --mf-subtle:#121a2a; --mf-hover:#293750;
+  --mf-border:#34425a; --mf-control:#7788a4;
+  --mf-ink:#fff7e9; --mf-secondary:#d0d9e8; --mf-muted:#aab8d1;
+  --mf-action:#315ce2; --mf-action-hover:#244ccf; --mf-on-action:#fff;
+  --mf-brand:#a7bfff; --mf-brand-tint:#223765;
+  --mf-rail:#12245a; --mf-rail-border:#263d72; --mf-rail-ink:#fff8ea;
+  --mf-rail-muted:#c1d2f7; --mf-rail-active:#315ce2;
+  --mf-focus:#ffcb82; --mf-ring:#94b2ff; --mf-wire:#9cacc9;
+  --mf-sage:#1d3835; --mf-sage-line:#68bf9d; --mf-sage-ink:#a3e8c4;
+  --mf-peach:#402e25; --mf-peach-line:#e9a568; --mf-peach-ink:#ffcb97;
+  --mf-lilac:#273353; --mf-lilac-line:#94a6e4; --mf-lilac-ink:#c0ceff;
+  --mf-danger-bg:#482632; --mf-danger:#ffabb1;
+  --mf-scrim:rgb(4 8 19 / .66); --mf-shadow:0 18px 54px #03081440,0 2px 5px #02040a30;
+  --mf-float-shadow:0 18px 52px #0206147d,0 3px 12px #03061033;
+  --mf-halo:rgb(86 128 255 / .16); --mf-wave:#789cff;
+}
+[data-mf-app] { color:var(--mf-ink); background-color:var(--mf-bg); accent-color:var(--mf-action); }
+.mf-canvas { background-color:var(--mf-bg);background-image:radial-gradient(var(--mf-dot) .9px,transparent 1px);background-size:18px 18px; }
+.mf-surface,.mf-popover {background:var(--mf-surface);color:var(--mf-ink);border:1px solid var(--mf-border);border-radius:var(--mf-radius);box-shadow:var(--mf-shadow)}
+.mf-popover {background:var(--mf-raised);box-shadow:var(--mf-float-shadow)}
+.mf-field,.mf-btn {border:1px solid var(--mf-control);color:var(--mf-ink);background:var(--mf-raised);border-radius:var(--mf-radius-sm);font:inherit;padding:.6rem .9rem;min-height:44px;}
+.mf-btn {display:inline-flex;align-items:center;justify-content:center;gap:.55rem;font-weight:600;transition:transform .12s ease,background-color var(--mf-duration) var(--mf-curve)}
+.mf-btn:enabled:hover{background:var(--mf-hover)}
+.mf-btn:enabled:active{transform:scale(.98)}
+.mf-btn:disabled{opacity:.6}
+.mf-primary,.mf-primary:enabled {background:var(--mf-action);color:var(--mf-on-action);border-color:transparent}
+.mf-primary:enabled:hover{background:var(--mf-action-hover)}
+.mf-field::placeholder{color:var(--mf-muted)}
+.mf-sage{color:var(--mf-sage-ink);background:var(--mf-sage)}
+.mf-peach{color:var(--mf-peach-ink);background:var(--mf-peach)}
+.mf-lilac{color:var(--mf-lilac-ink);background:var(--mf-lilac)}
+.mf-error{color:var(--mf-danger);background:var(--mf-danger-bg)}
+[data-mf-app] :focus-visible {outline:3px solid var(--mf-focus);outline-offset:3px}
+[data-mf-app] ::selection{background:var(--mf-action);color:#fff}
+@media(prefers-reduced-motion:reduce){.mf-btn{transition:none}.mf-btn:enabled:active{transform:none}}
+@media(forced-colors:active){[data-mf-app] :focus-visible{outline-color:Highlight}.mf-canvas{background-image:none}.mf-btn,.mf-surface,.mf-popover{border:1px solid ButtonText}}
+/* Restrict theme animation to opted-in surfaces, not the entire document. */
+@media(prefers-reduced-motion:no-preference){
+ :where(.mf-surface,.mf-popover,.mf-canvas,.mf-field,.mf-sage,.mf-peach,.mf-lilac,[data-mf-transition]){
+  transition-property:background-color,border-color,color,box-shadow;
+  transition-duration:var(--mf-duration);transition-timing-function:var(--mf-curve)
+ }
+}

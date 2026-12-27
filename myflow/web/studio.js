@@ -152,7 +152,7 @@ async function readDocument(file) {
     if (sequence !== uploadSequence || method !== "upload") return;
     if (!text.trim() || text.length > 3000) throw new Error("Use a document with 1 to 3,000 characters of editable text.");
     draft.value = text;
-    localStorage.setItem("myflow-instruction-draft", text);
+    preferences.setItem("myflow-instruction-draft", text);
     chooseMethod("type");
     notice("Review the extracted instructions from " + file.name + " before creating the workflow.");
     draft.focus();
@@ -161,7 +161,7 @@ async function readDocument(file) {
   }
 }
 
-draft.value = localStorage.getItem("myflow-instruction-draft") || "";
+draft.value = preferences.getItem("myflow-instruction-draft") || "";
 function localizeStudio() {
   const language = $("#language").value;
   const labels = typeof studioControls === "undefined" ? null :
@@ -179,7 +179,7 @@ $("#language").addEventListener("change", localizeStudio);
 localizeStudio();
 draft.oninput = () => {
   sample = null;
-  localStorage.setItem("myflow-instruction-draft", draft.value);
+  preferences.setItem("myflow-instruction-draft", draft.value);
   syncCreate();
 };
 $("#clear-draft").onclick = () => { draft.value = ""; draft.oninput(); draft.focus(); };
@@ -242,6 +242,7 @@ function placeTour() {
   if (!step) return;
   const [selector] = step;
   const target = selector && $(selector);
+  $("#inspector").classList.toggle("tour-editor", tourStep === 5 && state.selected === "check");
   const card = $("#tour-card");
   const halo = $("#tour-spotlight");
   const rect = target?.getBoundingClientRect();
@@ -291,8 +292,9 @@ function showTour(index) {
 
 function endTour(keep = false) {
   tourStep = -1;
-  localStorage.setItem("myflow-onboarding-v1","done");
+  preferences.setItem("myflow-onboarding-v1","done");
   $("#tour-card").hidden = true;
+  $("#inspector").classList.remove("tour-editor");
   $("#tour-spotlight").hidden = true;
   if (!keep && tourReturn) Object.assign(state, tourReturn);
   if (!keep && tourReturn) {
@@ -316,8 +318,8 @@ function startTour() {
   showTour(0);
 }
 $("#welcome-tour").onclick = startTour;
-$("#welcome-dismiss").onclick = () => { $("#welcome").close(); localStorage.setItem("myflow-onboarding-v1","done"); };
-$("#welcome").addEventListener("cancel",()=>localStorage.setItem("myflow-onboarding-v1","done"));
+$("#welcome-dismiss").onclick = () => { $("#welcome").close(); preferences.setItem("myflow-onboarding-v1","done"); };
+$("#welcome").addEventListener("cancel",()=>preferences.setItem("myflow-onboarding-v1","done"));
 $("#tour-help").onclick = startTour;
 $("#tour-close").onclick = () => endTour();
 $("#tour-skip").onclick = () => endTour();
@@ -330,6 +332,7 @@ $("#tour-own").onclick = () => {
 $("#tour-next").onclick = () => tourStep === 7 ? endTour(true) : showTour(tourStep+1);
 $("#tour-back").onclick = () => showTour(tourStep-1);
 window.addEventListener("resize", placeTour);
+window.addEventListener("myflow:node-selected", placeTour);
 window.addEventListener("scroll", placeTour, true);
 window.addEventListener("keydown", event => {
   if (event.key === "Escape" && tourStep >= 0 && !$("#dialog").open) endTour();
@@ -339,19 +342,19 @@ let feedbackAudio;
 const soundSwitch = element("button");
 soundSwitch.type = "button";
 function soundPreference() {
-  const enabled = localStorage.getItem("myflow-sound-v1") === "on";
+  const enabled = preferences.getItem("myflow-sound-v1") === "on";
   soundSwitch.textContent = enabled ? "Mute UI sounds" : "Enable UI sounds";
   soundSwitch.setAttribute("aria-pressed", String(enabled));
   return enabled;
 }
 soundSwitch.onclick = () => {
-  localStorage.setItem("myflow-sound-v1", soundPreference() ? "off" : "on");
+  preferences.setItem("myflow-sound-v1", soundPreference() ? "off" : "on");
   soundPreference();
 };
 $("#advanced-controls").append(soundSwitch);
 soundPreference();
 function tapFeedback() {
-  if (localStorage.getItem("myflow-sound-v1") !== "on" || !window.AudioContext
+  if (preferences.getItem("myflow-sound-v1") !== "on" || !window.AudioContext
       || state.recorder?.state === "recording") return;
   try {
     feedbackAudio ??= new AudioContext();

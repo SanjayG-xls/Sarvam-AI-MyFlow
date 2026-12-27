@@ -3,15 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="light dark">
 <title>MyFlow · Workflow sandbox</title>
 <link rel="icon" href="./brand.svg">
+<script src="./mosaic/mosaic.js"></script>
+<link rel="stylesheet" href="./mosaic/mosaic.css">
 <link rel="stylesheet" href="./showcase.css">
 <script src="./showcase.js" defer></script>
+<link rel="stylesheet" href="./mosaic/appearance.css">
+<link rel="stylesheet" href="./mosaic/cursors.css">
 </head>
-<body>
+<body data-mf-app>
 <header class="top"><a class="brand" href="./"><img src="./brand.svg" alt=""> MyFlow</a><a href="https://github.com/SanjayG-xls/Sarvam-AI-MyFlow">Source on GitHub</a></header>
 <main>
+<details class="showcase-appearance"><summary>Appearance</summary><div data-mf-appearance-slot></div></details>
 <h1 class="sr-only">MyFlow. Speak it. Build it. Automate it.</h1>
 <img class="hero" src="./hero.svg" alt="" width="1600" height="500">
 <p class="intro">Turn a procedure into a workflow you can inspect, edit, and run. Try the event approval example below.</p>
@@ -33,9 +38,9 @@
 </section>
 <section class="console" aria-label="Sandbox controls">
 <h3>Try a run</h3>
-<form id="run"><label for="request">Sample event</label><input id="request" maxlength="100" value="Campus robotics showcase" required><button type="submit" class="primary">Start test run</button></form>
-<button id="add-reminder" class="secondary" type="button">Add reminder before approval</button>
-<div id="controls" class="actions" hidden><button id="approve" class="primary" type="button">Approve</button><button id="revise" class="secondary" type="button">Request revisions</button></div>
+<form id="run"><label for="request">Sample event</label><input id="request" maxlength="100" value="Campus robotics showcase" required><button type="submit" class="primary" data-mf-cursor="run">Start test run</button></form>
+<button id="add-reminder" data-mf-cursor="add" class="secondary" type="button">Add reminder before approval</button>
+<div id="controls" class="actions" hidden><button id="approve" data-mf-cursor="approve" class="primary" type="button">Approve</button><button id="revise" class="secondary" type="button">Request revisions</button></div>
 <h3>Timeline</h3>
 <ol id="timeline"></ol>
 <p id="status" role="status">Ready to test.</p>

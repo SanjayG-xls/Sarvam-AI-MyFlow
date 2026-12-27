@@ -3,7 +3,7 @@ name: Publish MyFlow browser demo
 on:
   push:
     branches: [main]
-    paths: ['site/**', 'assets/readme/hero.svg', 'myflow/web/brand.svg', '.github/workflows/pages.yml']
+    paths: ['site/**', 'assets/readme/hero.svg', 'myflow/web/brand.svg', 'myflow/web/mosaic/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -30,6 +30,7 @@ jobs:
           cp -r site/. public/
           cp assets/readme/hero.svg public/hero.svg
           cp myflow/web/brand.svg public/brand.svg
+          cp -r myflow/web/mosaic public/mosaic
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public

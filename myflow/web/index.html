@@ -4,15 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1742be">
+<meta name="color-scheme" content="light dark">
 <title>MyFlow · Workflow studio</title>
 <link rel="icon" href="/brand.svg">
+<script src="/mosaic/mosaic.js"></script>
+<link rel="stylesheet" href="/mosaic/mosaic.css">
 <link rel="stylesheet" href="/style.css">
 <script src="/locales.js?v=2" defer></script>
 <script src="/app.js?v=2" defer></script>
 <script src="/studio.js?v=2" defer></script>
 <link rel="stylesheet" href="/studio.css">
+<link rel="stylesheet" href="/mosaic/appearance.css">
+<link rel="stylesheet" href="/mosaic/cursors.css">
 </head>
-<body>
+<body data-mf-app>
 <aside class="sidebar">
   <a href="/" class="brand"><img src="/brand.svg" alt="">MyFlow</a>
   <nav aria-label="Studio">
@@ -22,13 +27,13 @@
     <button data-page="runs"><span>▷</span> Runs</button>
     <button data-page="approvals"><span>✓</span> Approvals</button>
     <button data-page="settings"><span>⚙</span> Settings</button>
-    <button id="tour-help" type="button"><span>?</span> Help</button>
+    <button id="tour-help" data-mf-cursor="help" type="button"><span>?</span> Help</button>
   </nav>
   <div class="sidebar-footer">Powered by Sarvam AI</div>
 </aside>
 <main>
 <header class="top"><div><div class="crumb">Workflow studio <span> / </span> <span id="mode">Offline replay</span></div><h1 id="title">Event request approval</h1></div>
-<div class="toolbar"><button id="undo" aria-label="Undo">↶</button><button id="redo" aria-label="Redo">↷</button><button id="test">▷ Test run</button><button id="publish" class="primary">↑ Publish</button></div></header>
+<div class="toolbar"><button id="undo" aria-label="Undo">↶</button><button id="redo" aria-label="Redo">↷</button><button id="test" data-mf-cursor="run">▷ Test run</button><button id="publish" class="primary">↑ Publish</button></div></header>
 <div id="notice" role="status" aria-live="polite"></div>
 <section id="creation-stage" hidden aria-labelledby="creation-title">
   <div class="creation-card">
@@ -36,9 +41,9 @@
     <p class="creation-intro">Describe what should happen, in your own words.</p>
     <div class="creation-language"><label id="creation-language-label" for="language">Your language</label><span id="creation-language-slot"></span></div>
     <div class="method-row" role="group" aria-label="Input method">
-      <button type="button" data-method="speak" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4m-3 0h6"/></svg><span><b>Speak</b><small>Tell us what to do</small></span></button>
+      <button type="button" data-method="speak" data-mf-cursor="voice" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4m-3 0h6"/></svg><span><b>Speak</b><small>Tell us what to do</small></span></button>
       <button type="button" data-method="type" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h1m3 0h1m3 0h1m3 0h1M6 13h1m3 0h1m3 0h1m3 0h1m-11 3h8"/></svg><span><b>Type</b><small>Write instructions</small></span></button>
-      <button type="button" data-method="upload" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17a4 4 0 0 1-1-8 7 7 0 0 1 13-2 5 5 0 0 1 2 10m-7 4V11m-4 4 4-4 4 4"/></svg><span><b>Upload</b><small>Use a document</small></span></button>
+      <button type="button" data-method="upload" data-mf-cursor="upload" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17a4 4 0 0 1-1-8 7 7 0 0 1 13-2 5 5 0 0 1 2 10m-7 4V11m-4 4 4-4 4 4"/></svg><span><b>Upload</b><small>Use a document</small></span></button>
     </div>
     <div id="method-speak" class="method-content speak-content">
       <div id="creation-mic-slot"></div>
@@ -48,7 +53,7 @@
       <button type="button" id="cancel-recording" hidden>Cancel recording</button>
       <details><summary>Voice settings</summary><div id="creation-voice-slot"></div></details>
       <div id="creation-transcript-slot"></div>
-      <button type="button" id="refine-dictation" hidden>Make it clearer</button>
+      <button type="button" id="refine-dictation" data-mf-cursor="assist" hidden>Make it clearer</button>
     </div>
     <div id="method-type" class="method-content" hidden>
       <label for="creation-draft">Describe your task</label>
@@ -57,7 +62,7 @@
     </div>
     <div id="method-upload" class="method-content upload-content" hidden>
       <h2>Turn a document into a workflow</h2><p>Upload instructions, a procedure or a set of rules.</p>
-      <div id="document-drop"><button type="button" id="choose-document">Choose document</button>
+      <div id="document-drop" data-mf-cursor="upload"><button type="button" id="choose-document" data-mf-cursor="upload">Choose document</button>
         <input id="creation-document" type="file" accept=".txt,.md,.pdf" hidden>
         <p>TXT or Markdown up to 12 KB. One-page PDF up to 1 MB with live access.</p>
       </div>
@@ -74,7 +79,7 @@
 </section>
 <div id="builder">
   <section class="workspace" aria-label="Workflow graph">
-    <div class="canvas-tools"><button id="new">＋ Create</button><button id="add">＋ Step</button><button id="fit">Fit</button></div>
+    <div class="canvas-tools"><button id="new" data-mf-cursor="add">＋ Create</button><button id="add" data-mf-cursor="add">＋ Step</button><button id="fit">Fit</button></div>
     <div id="canvas"><div id="graph"><svg id="edges" aria-hidden="true"></svg><div id="nodes"></div></div></div>
     <section id="transcript-review" class="transcript-review" aria-labelledby="transcript-title" hidden>
       <h2 id="transcript-title">Review transcript</h2>
@@ -88,18 +93,18 @@
       </div>
     </section>
     <form id="dock" class="dock">
-      <button type="button" id="mic" class="mic" aria-label="Record a voice command"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4m-3 0h6"/></svg></button>
+      <button type="button" id="mic" data-mf-cursor="voice" class="mic" aria-label="Record a voice command"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4m-3 0h6"/></svg></button>
       <select id="language" aria-label="Recording language"><option value="en-IN">English</option><option value="ta-IN">தமிழ்</option><option value="hi-IN">हिन्दी</option><option value="te-IN">తెలుగు</option><option value="kn-IN">ಕನ್ನಡ</option><option value="ml-IN">മലയാളം</option><option value="bn-IN">বাংলা</option><option value="mr-IN">मराठी</option><option value="gu-IN">ગુજરાતી</option><option value="pa-IN">ਪੰਜਾਬੀ</option><option value="od-IN">ଓଡ଼ିଆ</option></select>
       <select id="voice-mode" aria-label="Voice input mode"><option value="transcribe">Saaras transcript</option><option value="dictate">Dictate procedure</option></select>
-      <button type="button" id="upload-audio" aria-label="Upload a short audio clip" title="Upload WAV or WebM">↑</button>
+      <button type="button" id="upload-audio" data-mf-cursor="upload" aria-label="Upload a short audio clip" title="Upload WAV or WebM">↑</button>
       <input type="file" id="audio-file" accept=".wav,.webm,audio/wav,audio/webm" hidden>
       <input id="instruction" aria-label="Workflow instruction" maxlength="3000" placeholder="Try: exam pass/fail at 50%">
       <button class="primary" aria-label="Preview instruction">➤</button>
-      <button type="button" id="compact-run" class="primary">Run workflow</button>
-      <details id="advanced-options"><summary>More options</summary><div id="advanced-controls"><button type="button" id="legacy-import">Import procedure</button></div></details>
+      <button type="button" id="compact-run" data-mf-cursor="run" class="primary">Run workflow</button>
+      <details id="advanced-options"><summary>More options</summary><div id="advanced-controls"><button type="button" id="legacy-import" data-mf-cursor="upload">Import procedure</button></div></details>
     </form>
     <section class="transcript-review" id="prism-review">
-      <button type="button" id="review-instruction" title="Look for unclear steps or conditions before running.">Check my workflow</button>
+      <button type="button" id="review-instruction" data-mf-cursor="assist" title="Look for unclear steps or conditions before running.">Check my workflow</button>
       <p id="prism-result" role="status"></p>
     </section>
   </section>

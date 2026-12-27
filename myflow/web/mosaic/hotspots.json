@@ -1,0 +1,462 @@
+[
+  {
+    "id": "default",
+    "label": "Workspace",
+    "fallback": "default",
+    "sizes": [
+      {
+        "size": 32,
+        "path": "cursors/default.png",
+        "hotspot": [
+          5,
+          3
+        ]
+      },
+      {
+        "size": 48,
+        "path": "cursors/default-48.png",
+        "hotspot": [
+          9,
+          4
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pointer",
+    "label": "Button or link",
+    "fallback": "pointer",
+    "sizes": [
+      {
+        "size": 32,
+        "path": "cursors/pointer.png",
+        "hotspot": [
+          12,
+          2
+        ]
+      },
+      {
+        "size": 48,
+        "path": "cursors/pointer-48.png",
+        "hotspot": [
+          18,
+          2
+        ]
+      }
+    ]
+  },
+  {
+    "id": "text",
+    "label": "Text editing",
+    "fallback": "text",
+    "sizes": [
+      {
+        "size": 32,
+        "path": "cursors/text.png",
+        "hotspot": [
+          15,
+          16
+        ]
+      },
+      {
+        "size": 48,
+        "path": "cursors/text-48.png",
+        "hotspot": [
+          23,
+          23
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grab",
+    "label": "Pan canvas",
+    "fallback": "grab",
+    "sizes": [
+      {
+        "size": 32,
+        "path": "cursors/grab.png",
+        "hotspot": [
+          16,
+          17
+        ]
+      },
+      {
+        "size": 48,
+        "path": "cursors/grab-48.png",
+        "hotspot": [
+          24,
+          25
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grabbing",
+    "label": "Dragging",
+    "fallback": "grabbing",
+    "sizes": [
+      {
+        "size": 32,
+        "path": "cursors/grabbing.png",
+        "hotspot": [
+          15,
+          15
+        ]
+      },
+      {
+        "size": 48,
+        "path": "cursors/grabbing-48.png",
+        "hotspot": [
+          23,
+          23
+        ]
+      }
+    ]
+  },
+  {
+    "id": "move",
+    "label": "Move node",
+    "fallback": "move",
+    "sizes": [
+      {
+        "size": 32,
+        "path": "cursors/move.png",
+        "hotspot": [
+          16,
+          15
+        ]
+      },
+      {
+        "size": 48,
+        "path": "cursors/move-48.png",
+        "hotspot": [
+          23,
+          23
+        ]
+      }
+    ]
+  },
+  {
+    "id": "resize",
+    "label": "Resize NW–SE",
+    "fallback": "nwse-resize",
+    "sizes": [
+      {
+        "size": 32,
+        "path": "cursors/resize.png",
+        "hotspot": [
+          15,
+          16
+        ]
+      },
+      {
+        "size": 48,
+        "path": "cursors/resize-48.png",
+        "hotspot": [
+          23,
+          23
+        ]
+      }
+    ]
+  },
+  {
+    "id": "zoom-in",
+    "label": "Zoom in",
+    "fallback": "zoom-in",
+    "sizes": [
+      {
+        "size": 32,
+        "path": "cursors/zoom-in.png",
+        "hotspot": [
+          14,
+          13
+        ]
+      },
+      {
+        "size": 48,
+        "path": "cursors/zoom-in-48.png",
+        "hotspot": [
+          20,
+          20
+        ]
+      }
+    ]
+  },
+  {
+    "id": "zoom-out",
+    "label": "Zoom out",
+    "fallback": "zoom-out",
+    "sizes": [
+      {
+        "size": 32,
+        "path": "cursors/zoom-out.png",
+        "hotspot": [
+          13,
+          13
+        ]
+      },
+      {
+        "size": 48,
+        "path": "cursors/zoom-out-48.png",
+        "hotspot": [
+          21,
+          20
+        ]
+      }
+    ]
+  },
+  {
+    "id": "edit",
+    "label": "Edit step",
+    "fallback": "pointer",
+    "sizes": [
+      {
+        "size": 32,
+        "path": "cursors/edit.png",
+        "hotspot": [
+          3,
+          29
+        ]
+      },
+      {
+        "size": 48,
+        "path": "cursors/edit-48.png",
+        "hotspot": [
+          5,
+          43
+        ]
+      }
+    ]
+  },
+  {
+    "id": "voice",
+    "label": "Voice input",
+    "fallback": "pointer",
+    "sizes": [
+      {
+        "size": 32,
+        "path": "cursors/voice.png",
+        "hotspot": [
+          5,
+          2
+        ]
+      },
+      {
+        "size": 48,
+        "path": "cursors/voice-48.png",
+        "hotspot": [
+          7,
+          3
+        ]
+      }
+    ]
+  },
+  {
+    "id": "upload",
+    "label": "Upload file",
+    "fallback": "pointer",
+    "sizes": [
+      {
+        "size": 32,
+        "path": "cursors/upload.png",
+        "hotspot": [
+          5,
+          2
+        ]
+      },
+      {
+        "size": 48,
+        "path": "cursors/upload-48.png",
+        "hotspot": [
+          7,
+          3
+        ]
+      }
+    ]
+  },
+  {
+    "id": "add",
+    "label": "Add step",
+    "fallback": "copy",
+    "sizes": [
+      {
+        "size": 32,
+        "path": "cursors/add.png",
+        "hotspot": [
+          4,
+          2
+        ]
+      },
+      {
+        "size": 48,
+        "path": "cursors/add-48.png",
+        "hotspot": [
+          6,
+          3
+        ]
+      }
+    ]
+  },
+  {
+    "id": "connect",
+    "label": "Connect nodes",
+    "fallback": "crosshair",
+    "sizes": [
+      {
+        "size": 32,
+        "path": "cursors/connect.png",
+        "hotspot": [
+          4,
+          2
+        ]
+      },
+      {
+        "size": 48,
+        "path": "cursors/connect-48.png",
+        "hotspot": [
+          6,
+          3
+        ]
+      }
+    ]
+  },
+  {
+    "id": "run",
+    "label": "Run workflow",
+    "fallback": "pointer",
+    "sizes": [
+      {
+        "size": 32,
+        "path": "cursors/run.png",
+        "hotspot": [
+          4,
+          2
+        ]
+      },
+      {
+        "size": 48,
+        "path": "cursors/run-48.png",
+        "hotspot": [
+          6,
+          3
+        ]
+      }
+    ]
+  },
+  {
+    "id": "help",
+    "label": "Help and tour",
+    "fallback": "help",
+    "sizes": [
+      {
+        "size": 32,
+        "path": "cursors/help.png",
+        "hotspot": [
+          4,
+          2
+        ]
+      },
+      {
+        "size": 48,
+        "path": "cursors/help-48.png",
+        "hotspot": [
+          6,
+          3
+        ]
+      }
+    ]
+  },
+  {
+    "id": "wait",
+    "label": "Processing",
+    "fallback": "progress",
+    "sizes": [
+      {
+        "size": 32,
+        "path": "cursors/wait.png",
+        "hotspot": [
+          5,
+          2
+        ]
+      },
+      {
+        "size": 48,
+        "path": "cursors/wait-48.png",
+        "hotspot": [
+          7,
+          3
+        ]
+      }
+    ]
+  },
+  {
+    "id": "approve",
+    "label": "Approve",
+    "fallback": "pointer",
+    "sizes": [
+      {
+        "size": 32,
+        "path": "cursors/approve.png",
+        "hotspot": [
+          4,
+          2
+        ]
+      },
+      {
+        "size": 48,
+        "path": "cursors/approve-48.png",
+        "hotspot": [
+          6,
+          3
+        ]
+      }
+    ]
+  },
+  {
+    "id": "blocked",
+    "label": "Unavailable",
+    "fallback": "not-allowed",
+    "sizes": [
+      {
+        "size": 32,
+        "path": "cursors/blocked.png",
+        "hotspot": [
+          5,
+          2
+        ]
+      },
+      {
+        "size": 48,
+        "path": "cursors/blocked-48.png",
+        "hotspot": [
+          7,
+          3
+        ]
+      }
+    ]
+  },
+  {
+    "id": "assist",
+    "label": "AI assistance",
+    "fallback": "pointer",
+    "sizes": [
+      {
+        "size": 32,
+        "path": "cursors/assist.png",
+        "hotspot": [
+          3,
+          2
+        ]
+      },
+      {
+        "size": 48,
+        "path": "cursors/assist-48.png",
+        "hotspot": [
+          5,
+          3
+        ]
+      }
+    ]
+  }
+]

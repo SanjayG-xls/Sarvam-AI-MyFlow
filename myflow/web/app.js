@@ -5,6 +5,11 @@ const state = {page:"builder", graph:null, saved:null, selected:"approval", prev
   past:[], future:[], templates:[], scale:1, token:"", recorder:null, creating:false,
   clarification:null};
 let audio;
+let cancelNodeDrag;
+const preferences = {
+  getItem(key) { try { return localStorage.getItem(key); } catch { return null; } },
+  setItem(key, value) { try { localStorage.setItem(key, value); } catch {} },
+};
 const spoken = new Map();
 const labelTranslations = new Map();
 let micTimer;
@@ -17,9 +22,10 @@ function element(tag, content, className) {
   if (className) item.className = className;
   return item;
 }
-function button(label, action, className) {
+function button(label, action, className, cursor) {
   const item = element("button", label, className);
   item.type = "button";
+  if (cursor) item.dataset.mfCursor = cursor;
   item.addEventListener("click", () => perform(action));
   return item;
 }
@@ -92,6 +98,7 @@ function svg(tag, attrs) {
   return item;
 }
 function renderGraph() {
+  cancelNodeDrag?.();
   const positions = positionGraph();
   const width = Math.max(720,...Object.values(positions).map(p => p.x + 292));
   const height = Math.max(520,...Object.values(positions).map(p => p.y + 92));
@@ -103,7 +110,7 @@ function renderGraph() {
   const layer = $("#edges");
   const defs = svg("defs",{});
   const marker = svg("marker",{id:"arrow",markerWidth:8,markerHeight:8,refX:7,refY:4,orient:"auto"});
-  marker.append(svg("polygon",{points:"0,0 8,4 0,8",fill:"#27364a"}));
+  marker.append(svg("polygon",{points:"0,0 8,4 0,8"}));
   defs.append(marker);
   layer.replaceChildren(defs);
   for (const edge of state.graph.edges) {
@@ -124,9 +131,13 @@ function renderGraph() {
       state.preview = null;
       document.querySelectorAll(".node").forEach(item => item.classList.toggle("selected",item.dataset.id === node.id));
       inspector();
+      window.dispatchEvent(new Event("myflow:node-selected"));
     }, "node" + (node.id === state.selected ? " selected" : ""));
+    card.dataset.mfCursor = "move";
     card.dataset.kind = node.kind;
     card.dataset.id = node.id;
+    const incoming = state.graph.edges.filter(edge => edge.target === node.id);
+    if (incoming.length && incoming.every(edge => edge.branch === "no")) card.dataset.branch = "no";
     card.style.left = p.x + "px";
     card.style.top = p.y + "px";
     const icon = element("span",glyph[node.kind],"icon");
@@ -135,32 +146,56 @@ function renderGraph() {
     words.append(element("strong",node.label),element("small",node.detail));
     card.append(icon,words);
     card.addEventListener("pointerdown",event => {
-      if (event.button !== 0) return;
-      const start = {x:event.clientX,y:event.clientY};
+      if (event.button !== 0 || cancelNodeDrag) return;
+      const { pointerId, clientX, clientY } = event;
+      const listeners = new AbortController();
+      const options = { signal: listeners.signal };
       let moved = false;
-      let x = p.x, y = p.y;
-      const onMove = (event) => {
-        if (Math.hypot(event.clientX-start.x,event.clientY-start.y)<6 && !moved) return;
-        moved = true;
-        x = Math.max(0, Math.round((p.x+(event.clientX-start.x)/state.scale)/8)*8);
-        y = Math.max(56, Math.round((p.y+(event.clientY-start.y)/state.scale)/8)*8);
-        card.style.left = x+"px";
-        card.style.top = y+"px";
-      };
-      const end = () => {
-        window.removeEventListener("pointermove",onMove);
-        window.removeEventListener("pointerup",end);
-        window.removeEventListener("pointercancel",cancel);
-        if (moved) {
+      let { x, y } = p;
+
+      const finish = (commit) => {
+        listeners.abort();
+        cancelNodeDrag = null;
+        delete document.body.dataset.mfDragging;
+        if (card.hasPointerCapture(pointerId)) card.releasePointerCapture(pointerId);
+        if (!moved) return;
+        if (commit) {
           const next = clone(state.graph);
-          Object.assign(next.nodes.find(item => item.id === node.id),{x,y});
+          Object.assign(next.nodes.find(item => item.id === node.id), { x, y });
           change(next);
+        } else {
+          card.style.left = p.x + "px";
+          card.style.top = p.y + "px";
         }
       };
-      const cancel = () => { moved = false; end(); renderGraph(); };
-      window.addEventListener("pointermove",onMove);
-      window.addEventListener("pointerup",end);
-      window.addEventListener("pointercancel",cancel);
+      cancelNodeDrag = () => finish(false);
+      window.addEventListener("pointermove", (event) => {
+        if (event.pointerId !== pointerId) return;
+        const dx = event.clientX - clientX;
+        const dy = event.clientY - clientY;
+        if (!moved) {
+          if (Math.hypot(dx, dy) < 6) return;
+          moved = true;
+          card.setPointerCapture(pointerId);
+          document.body.dataset.mfDragging = "";
+        }
+        x = Math.max(0, Math.round((p.x + dx / state.scale) / 8) * 8);
+        y = Math.max(56, Math.round((p.y + dy / state.scale) / 8) * 8);
+        card.style.left = x + "px";
+        card.style.top = y + "px";
+      }, options);
+      window.addEventListener("pointerup", event => {
+        if (event.pointerId === pointerId) finish(true);
+      }, options);
+      for (const target of [window, card]) {
+        target.addEventListener(target === window ? "pointercancel" : "lostpointercapture", event => {
+          if (event.pointerId === pointerId) finish(false);
+        }, options);
+      }
+      window.addEventListener("blur", cancelNodeDrag, options);
+      window.addEventListener("keydown", event => {
+        if (event.key === "Escape") finish(false);
+      }, options);
     });
     return card;
   }));
@@ -279,7 +314,7 @@ function inspector() {
     }
     graph.edges.filter(edge => edge.source === node.id).forEach((edge,index) => edge.target=targets[index].value);
     change(await api("validate",graph));
-  }));
+  },null,"edit"));
   panel.append(button("Save draft",() => save(false)),button("Rename workflow",rename));
   if (live()) {
     let target;
@@ -416,13 +451,14 @@ function runCard(run) {
   }
   const actions=element("div",null,"actions");
   const act=async choice => {await api("runs/"+run.id,{choice});await openPage(state.page);};
-  if (run.status === "waiting") actions.append(button("Approve",() => act("yes"),"primary"),
+  if (run.status === "waiting") actions.append(button("Approve",() => act("yes"),"primary","approve"),
     button("Request revisions",() => act("no")));
   if (["waiting","delayed"].includes(run.status)) actions.append(button("Cancel run",() => act("cancel")));
   card.append(actions);
   return card;
 }
 async function openPage(page) {
+  cancelNodeDrag?.();
   if (typeof closeCreation === "function") closeCreation();
   audio?.pause();
   if (state.recorder?.state === "recording") {
@@ -444,6 +480,7 @@ async function openPage(page) {
   $("#title").textContent=page[0].toUpperCase()+page.slice(1);
   panel.replaceChildren();
   if (page==="settings") {
+    MyFlowMosaic.mount(panel, appearanceLabels[$("#language").value]);
     if (state.localReviewer) panel.append(element("p","Live reviewer access is enabled on this device."));
     panel.append(element("h2","Sarvam reviewer access"),
       element("p","Offline replay uses a saved example. Live requests send selected text or audio to Sarvam and require a reviewer token and a verified local credit allowance."));
@@ -507,6 +544,7 @@ async function transcribe(clip, name, mode=$("#voice-mode").value, language=$("#
   $("#transcript-feedback").textContent="Transcribing your recording…";
   $("#transcript-review").hidden=false;
   $("#submit-transcript").disabled=true;
+  $("#submit-transcript").setAttribute("aria-busy","true");
   $("#transcript-review").scrollIntoView({block:"nearest"});
   const data=new FormData();
   data.append("clip",clip,name);
@@ -527,6 +565,7 @@ async function transcribe(clip, name, mode=$("#voice-mode").value, language=$("#
     throw error;
   } finally {
     $("#submit-transcript").disabled=false;
+    $("#submit-transcript").removeAttribute("aria-busy");
   }
 }
 function showTranscript(text) {
@@ -634,12 +673,14 @@ $("#dock").addEventListener("submit",event=>{
     compilingInstruction=true;
     const submit=$("#dock button[type=submit], #dock button[aria-label='Preview instruction']");
     submit.disabled=true;
+    submit.setAttribute("aria-busy", "true");
     let result;
     try {
       result=await api(live()?"live/compile":"replay",{text,graph:creating?null:current});
     } finally {
       compilingInstruction=false;
       submit.disabled=false;
+      submit.removeAttribute("aria-busy");
     }
     if (current!==state.graph || state.page!=="builder" || creating!==state.creating) return;
     if (reviewing) {
@@ -677,13 +718,13 @@ $("#discard-transcript").onclick=()=>{
 };
 $("#mic").onclick=()=>perform(record);
 const recordingLanguage=$("#language");
-const savedLanguage=localStorage.getItem("myflow-language");
+const savedLanguage=preferences.getItem("myflow-language");
 if ([...recordingLanguage.options].some(option=>option.value===savedLanguage)) {
   recordingLanguage.value=savedLanguage;
 }
 recordingLanguage.onchange=()=>{
   const language=recordingLanguage.value;
-  localStorage.setItem("myflow-language",language);
+  preferences.setItem("myflow-language",language);
   $("#transcript-review").lang=language;
   const labels=voiceLabels[language];
   ["#transcript-title","label[for=transcript-text]","#submit-transcript","#discard-transcript"]
@@ -703,6 +744,7 @@ $("#review-instruction").onclick=()=>perform(async()=>{
   const output=$("#prism-result");
   output.textContent="Reviewing with Prism…";
   $("#review-instruction").disabled=true;
+  $("#review-instruction").setAttribute("aria-busy","true");
   try {
     const result=await api("live/review",{text,graph:state.creating?null:state.graph});
     output.textContent=`${result.description} · Model confidence ${Math.round(result.confidence*100)}%. Review the suggestion before acting.`;
@@ -710,6 +752,7 @@ $("#review-instruction").onclick=()=>perform(async()=>{
     output.textContent=error.message;
   } finally {
     $("#review-instruction").disabled=false;
+    $("#review-instruction").removeAttribute("aria-busy");
   }
 });
 $("#upload-audio").onclick=()=>perform(()=>{
@@ -787,7 +830,7 @@ window.addEventListener("DOMContentLoaded",()=>perform(async()=>{
   }
   state.templates=templates;state.localReviewer=access.local_reviewer===true;
   $("#mode").textContent=live()?"Live Sarvam":"Offline replay";loadGraph(templates[0]);
-  if (!localStorage.getItem("myflow-onboarding-v1")) {
+  if (!preferences.getItem("myflow-onboarding-v1")) {
     openCreation();
     $("#welcome").showModal();
   }

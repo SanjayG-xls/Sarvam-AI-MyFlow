@@ -1,0 +1,78 @@
+/* MyFlow Mosaic | opt in with data-mf-app on a wrapper. Keep cursors/ next to this file. */
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] { cursor: url("cursors/default.png") 5 3, default; }
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] :where(a[href],button,select,label[for],summary,[role="button"],[role="link"],input[type="button"],input[type="submit"],input[type="checkbox"],input[type="radio"]) { cursor: url("cursors/pointer.png") 12 2, pointer; }
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] :where(textarea,[contenteditable="true"],[contenteditable=""],input:not([type]),input[type="text"],input[type="search"],input[type="email"],input[type="url"],input[type="password"],input[type="tel"]) { cursor: url("cursors/text.png") 15 16, text; }
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] [data-mf-cursor="default"] { cursor: url("cursors/default.png") 5 3, default; }
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] [data-mf-cursor="pointer"] { cursor: url("cursors/pointer.png") 12 2, pointer; }
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] [data-mf-cursor="text"] { cursor: url("cursors/text.png") 15 16, text; }
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] [data-mf-cursor="grab"] { cursor: url("cursors/grab.png") 16 17, grab; }
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] [data-mf-cursor="grabbing"] { cursor: url("cursors/grabbing.png") 15 15, grabbing; }
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] [data-mf-cursor="move"] { cursor: url("cursors/move.png") 16 15, move; }
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] [data-mf-cursor="resize"] { cursor: url("cursors/resize.png") 15 16, nwse-resize; }
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] [data-mf-cursor="zoom-in"] { cursor: url("cursors/zoom-in.png") 14 13, zoom-in; }
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] [data-mf-cursor="zoom-out"] { cursor: url("cursors/zoom-out.png") 13 13, zoom-out; }
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] [data-mf-cursor="edit"] { cursor: url("cursors/edit.png") 3 29, pointer; }
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] [data-mf-cursor="voice"] { cursor: url("cursors/voice.png") 5 2, pointer; }
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] [data-mf-cursor="upload"] { cursor: url("cursors/upload.png") 5 2, pointer; }
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] [data-mf-cursor="add"] { cursor: url("cursors/add.png") 4 2, copy; }
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] [data-mf-cursor="connect"] { cursor: url("cursors/connect.png") 4 2, crosshair; }
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] [data-mf-cursor="run"] { cursor: url("cursors/run.png") 4 2, pointer; }
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] [data-mf-cursor="help"] { cursor: url("cursors/help.png") 4 2, help; }
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] [data-mf-cursor="wait"] { cursor: url("cursors/wait.png") 5 2, progress; }
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] [data-mf-cursor="approve"] { cursor: url("cursors/approve.png") 4 2, pointer; }
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] [data-mf-cursor="blocked"] { cursor: url("cursors/blocked.png") 5 2, not-allowed; }
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] [data-mf-cursor="assist"] { cursor: url("cursors/assist.png") 3 2, pointer; }
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] :is(button,input,select,textarea):disabled,
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] [aria-disabled="true"]:not([data-mf-cursor="wait"]) { cursor: url("cursors/blocked.png") 5 2, not-allowed; }
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] [data-mf-cursor="wait"]:disabled { cursor: url("cursors/wait.png") 5 2, progress; }
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] [data-mf-native], :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] [data-mf-native] * { cursor: revert; }
+}
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] { cursor: url("cursors/default-48.png") 9 4, default; }
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] :where(a[href],button,select,label[for],summary,[role="button"],[role="link"],input[type="button"],input[type="submit"],input[type="checkbox"],input[type="radio"]) { cursor: url("cursors/pointer-48.png") 18 2, pointer; }
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] :where(textarea,[contenteditable="true"],[contenteditable=""],input:not([type]),input[type="text"],input[type="search"],input[type="email"],input[type="url"],input[type="password"],input[type="tel"]) { cursor: url("cursors/text-48.png") 23 23, text; }
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] [data-mf-cursor="default"] { cursor: url("cursors/default-48.png") 9 4, default; }
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] [data-mf-cursor="pointer"] { cursor: url("cursors/pointer-48.png") 18 2, pointer; }
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] [data-mf-cursor="text"] { cursor: url("cursors/text-48.png") 23 23, text; }
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] [data-mf-cursor="grab"] { cursor: url("cursors/grab-48.png") 24 25, grab; }
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] [data-mf-cursor="grabbing"] { cursor: url("cursors/grabbing-48.png") 23 23, grabbing; }
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] [data-mf-cursor="move"] { cursor: url("cursors/move-48.png") 23 23, move; }
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] [data-mf-cursor="resize"] { cursor: url("cursors/resize-48.png") 23 23, nwse-resize; }
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] [data-mf-cursor="zoom-in"] { cursor: url("cursors/zoom-in-48.png") 20 20, zoom-in; }
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] [data-mf-cursor="zoom-out"] { cursor: url("cursors/zoom-out-48.png") 21 20, zoom-out; }
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] [data-mf-cursor="edit"] { cursor: url("cursors/edit-48.png") 5 43, pointer; }
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] [data-mf-cursor="voice"] { cursor: url("cursors/voice-48.png") 7 3, pointer; }
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] [data-mf-cursor="upload"] { cursor: url("cursors/upload-48.png") 7 3, pointer; }
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] [data-mf-cursor="add"] { cursor: url("cursors/add-48.png") 6 3, copy; }
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] [data-mf-cursor="connect"] { cursor: url("cursors/connect-48.png") 6 3, crosshair; }
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] [data-mf-cursor="run"] { cursor: url("cursors/run-48.png") 6 3, pointer; }
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] [data-mf-cursor="help"] { cursor: url("cursors/help-48.png") 6 3, help; }
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] [data-mf-cursor="wait"] { cursor: url("cursors/wait-48.png") 7 3, progress; }
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] [data-mf-cursor="approve"] { cursor: url("cursors/approve-48.png") 6 3, pointer; }
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] [data-mf-cursor="blocked"] { cursor: url("cursors/blocked-48.png") 7 3, not-allowed; }
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] [data-mf-cursor="assist"] { cursor: url("cursors/assist-48.png") 5 3, pointer; }
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] :is(button,input,select,textarea):disabled,
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] [aria-disabled="true"]:not([data-mf-cursor="wait"]) { cursor: url("cursors/blocked-48.png") 7 3, not-allowed; }
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] [data-mf-cursor="wait"]:disabled { cursor: url("cursors/wait-48.png") 7 3, progress; }
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] [data-mf-native], :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] [data-mf-native] * { cursor: revert; }
+}
+
+/* Active requests and node drags take precedence over the action cursor. */
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app] [aria-busy="true"]:is(button,input,select,textarea) {
+    cursor: url("cursors/wait.png") 5 2, progress;
+  }
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app] [aria-busy="true"]:is(button,input,select,textarea) {
+    cursor: url("cursors/wait-48.png") 7 3, progress;
+  }
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app][data-mf-dragging],
+  :root[data-mf-cursors="on"]:not([data-mf-size="48"]) [data-mf-app][data-mf-dragging] * {
+    cursor: url("cursors/grabbing.png") 15 15, grabbing !important;
+  }
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app][data-mf-dragging],
+  :root[data-mf-cursors="on"][data-mf-size="48"] [data-mf-app][data-mf-dragging] * {
+    cursor: url("cursors/grabbing-48.png") 23 23, grabbing !important;
+  }
+}
+[data-mf-app][data-mf-dragging], [data-mf-app][data-mf-dragging] * { cursor: grabbing; }
