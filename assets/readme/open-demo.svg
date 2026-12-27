@@ -1,10 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="540" height="108" viewBox="0 0 540 108">
-  <title>Working live site</title>
+  <title>Open MyFlow</title>
   <rect x="2" y="9" width="536" height="97" rx="16" fill="#1B2638"/>
   <rect x="2" y="2" width="536" height="97" rx="16" fill="#2558DC" stroke="#1B2638" stroke-width="3"/>
-  <rect x="24" y="20" width="61" height="61" rx="13" fill="#FFC24B"/>
-  <path d="M48 36v29l23-14.5z" fill="#1B2638"/>
-  <text x="109" y="49" fill="#fff" font-family="system-ui, sans-serif" font-size="30" font-weight="800">Working live site</text>
-  <text x="110" y="73" fill="#fff" font-family="system-ui, sans-serif" font-size="15">Open the MyFlow workspace on Render</text>
+  <rect x="24" y="20" width="61" height="61" rx="13" fill="#1B2638"/>
+  <g transform="translate(34.5 30.5)">
+    <path fill="#ffc24b" d="M3 18V13A10 10 0 0 1 13 3h6v15z"/>
+    <path fill="#aaccfc" d="M22 3h15v5a10 10 0 0 1-10 10h-5z"/>
+    <path fill="#f18870" d="M3 21h16v6A10 10 0 0 1 9 37H3z"/>
+    <path fill="#9dd9b9" d="M22 21h15v6a10 10 0 0 1-10 10h-5z"/>
+  </g>
+  <text x="109" y="49" fill="#fff" font-family="system-ui, sans-serif" font-size="30" font-weight="800">Open MyFlow</text>
+  <text x="110" y="73" fill="#fff" font-family="system-ui, sans-serif" font-size="15">Working live site on Render</text>
   <path d="M481 65l28-28m-21 0h21v21" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
 </svg>
