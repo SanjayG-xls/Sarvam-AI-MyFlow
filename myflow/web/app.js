@@ -52,6 +52,7 @@ function change(graph) {
   render();
 }
 function loadGraph(graph, saved = null) {
+  if (typeof closeCreation === "function") closeCreation();
   state.graph = clone(graph);
   state.saved = saved;
   state.past = [];
@@ -269,6 +270,9 @@ function inspector() {
         throw new Error("Enter a pass percentage from 0 to 100");
       }
       selected.threshold=percentage;
+      if (label.value === node.label && /^Score at least [\d.]+%\?$/.test(node.label)) {
+        selected.label=`Score at least ${percentage}%?`;
+      }
     }
     graph.edges.filter(edge => edge.source === node.id).forEach((edge,index) => edge.target=targets[index].value);
     change(await api("validate",graph));
@@ -416,6 +420,7 @@ function runCard(run) {
   return card;
 }
 async function openPage(page) {
+  if (typeof closeCreation === "function") closeCreation();
   audio?.pause();
   if (state.recorder?.state === "recording") {
     state.discardRecording=true;
@@ -491,6 +496,7 @@ async function openPage(page) {
   }
 }
 async function transcribe(clip, name, mode=$("#voice-mode").value, language=$("#language").value) {
+  if (typeof rememberStudioClip === "function") rememberStudioClip(clip,name,language);
   const dictation=mode==="dictate";
   $("#raw-dictation").hidden=true;
   $("#raw-dictation p").textContent="";
@@ -529,6 +535,7 @@ function showTranscript(text) {
   $("#transcript-text").focus();
   $("#transcript-review").scrollIntoView({block:"nearest"});
   notice(text ? "Transcript ready." : "No speech detected.");
+  if (typeof syncCreate === "function") syncCreate();
 }
 async function record() {
   if (state.recorder?.state==="recording") {state.recorder.stop();return;}
@@ -558,6 +565,7 @@ async function record() {
       const draw=()=>{
         analyser.getFloatTimeDomainData(levels);
         const rms=Math.sqrt(levels.reduce((total,sample)=>total+sample*sample,0)/levels.length);
+        if (typeof drawStudioWave === "function") drawStudioWave(levels);
         if (meter.state==="running") {
           measured=true;
           peak=Math.max(peak,rms);
@@ -598,9 +606,11 @@ async function record() {
   notice("Listening · up to 25 seconds");
   micTimer=setTimeout(()=>{if(recorder.state==="recording")recorder.stop();},25000);
 }
+let compilingInstruction = false;
 $("#dock").addEventListener("submit",event=>{
   event.preventDefault();
   perform(async()=>{
+    if (compilingInstruction) return;
     const reviewing=!$("#transcript-review").hidden;
     const answer=(reviewing?$("#transcript-text"):$("#instruction")).value.trim();
     if (reviewing && !answer) throw new Error("Enter a transcript before submitting");
@@ -618,7 +628,16 @@ $("#dock").addEventListener("submit",event=>{
     const creating=state.creating || startsNew || examRequest;
     state.creating=creating;
     notice(live()?"Compiling with Sarvam…":"Loading saved replay…");
-    const result=await api(live()?"live/compile":"replay",{text,graph:creating?null:current});
+    compilingInstruction=true;
+    const submit=$("#dock button[type=submit], #dock button[aria-label='Preview instruction']");
+    submit.disabled=true;
+    let result;
+    try {
+      result=await api(live()?"live/compile":"replay",{text,graph:creating?null:current});
+    } finally {
+      compilingInstruction=false;
+      submit.disabled=false;
+    }
     if (current!==state.graph || state.page!=="builder" || creating!==state.creating) return;
     if (reviewing) {
       $("#instruction").value=answer;
@@ -642,7 +661,10 @@ $("#dock").addEventListener("submit",event=>{
     inspector();
   });
 });
-$("#submit-transcript").onclick=()=>$("#dock").requestSubmit();
+$("#submit-transcript").onclick=()=>{
+  if (!$("#creation-stage").hidden) $("#creation-submit").click();
+  else $("#dock").requestSubmit();
+};
 $("#discard-transcript").onclick=()=>{
   $("#transcript-review").hidden=true;
   $("#transcript-text").value="";
@@ -666,7 +688,11 @@ recordingLanguage.onchange=()=>{
 };
 recordingLanguage.onchange();
 $("#review-instruction").onclick=()=>perform(async()=>{
-  if (!live()) throw new Error("Prism review requires live reviewer access.");
+  if (!live()) {
+    await api("validate",state.graph);
+    $("#prism-result").textContent="Workflow structure checked. Advisory review is available with live reviewer access.";
+    return;
+  }
   const input=$("#transcript-review").hidden?$("#instruction"):$("#transcript-text");
   const text=input.value.trim();
   if (!text) throw new Error("Enter an instruction for Prism to review.");
@@ -700,7 +726,8 @@ $("#audio-file").onchange=()=>perform(async()=>{
   if (!window.confirm("Send this audio clip to Sarvam for transcription?")) return;
   await transcribe(new Blob([clip],{type:"audio/"+extension}),"clip."+extension);
 });
-$("#new").onclick=()=>perform(()=>{
+function legacyCreate() {
+return perform(()=>{
   let file;
   dialog("Create a workflow","Use typed instruction",fields=>{
     fields.append(element("p","Describe a procedure or load a procedure file. Live reviewer access also supports a one-page PDF."));
@@ -738,6 +765,8 @@ $("#new").onclick=()=>perform(()=>{
     setTimeout(()=>$("#instruction").focus(),0);
   });
 });
+}
+$("#new").onclick=()=>openCreation();
 $("#add").onclick=()=>perform(addStep);
 $("#test").onclick=()=>perform(startRun);
 $("#publish").onclick=()=>perform(()=>dialog("Publish workflow","Publish revision",
@@ -748,4 +777,12 @@ $("#redo").onclick=()=>{if(state.future.length){state.past.push(state.graph);sta
 $("#fit").onclick=()=>{renderGraph();$("#canvas").scrollTo(0,0);};
 document.querySelectorAll("nav button").forEach(item=>item.onclick=()=>perform(()=>openPage(item.dataset.page)));
 window.addEventListener("resize",()=>{if(state.graph&&state.page==="builder")renderGraph();});
-perform(async()=>{const [templates,access]=await Promise.all([api("templates"),api("credits")]);state.templates=templates;state.localReviewer=access.local_reviewer===true;$("#mode").textContent=live()?"Live Sarvam":"Offline replay";loadGraph(templates[0]);});
+window.addEventListener("DOMContentLoaded",()=>perform(async()=>{
+  const [templates,access]=await Promise.all([api("templates"),api("credits")]);
+  state.templates=templates;state.localReviewer=access.local_reviewer===true;
+  $("#mode").textContent=live()?"Live Sarvam":"Offline replay";loadGraph(templates[0]);
+  if (!localStorage.getItem("myflow-onboarding-v1")) {
+    openCreation();
+    $("#welcome").showModal();
+  }
+}));

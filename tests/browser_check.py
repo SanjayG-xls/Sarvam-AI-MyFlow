@@ -14,6 +14,7 @@ def main():
         browser = playwright.chromium.launch(executable_path=edge if edge.exists() else None)
         for width, height, label in [(1440, 960, "desktop"), (768, 1024, "tablet"), (360, 800, "phone")]:
             page = browser.new_page(viewport={"width": width, "height": height})
+            page.add_init_script("localStorage.setItem('myflow-onboarding-v1', 'done')")
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(base)
@@ -90,7 +91,8 @@ def check_clarification(page):
     page.route("**/api/live/parse-document", lambda route: route.fulfill(json={
         "text": "Collect the request and send it for approval.", "page": 1, "truncated": False,
     }))
-    page.get_by_role("button", name="Create", exact=False).click()
+    page.locator("#advanced-options summary").click()
+    page.get_by_role("button", name="Import procedure").click()
     page.get_by_label("Procedure file").set_input_files("examples/event-sop.pdf")
     page.get_by_role("button", name="Use typed instruction").click()
     expect(instruction).to_have_value("Collect the request and send it for approval.")
@@ -132,7 +134,7 @@ def check_clarification(page):
     page.route("**/api/live/review", lambda route: route.fulfill(json={
         "choice": "missing_value", "description": "A passing score is missing.", "confidence": 0.80,
     }))
-    page.get_by_role("button", name="Review with Prism").click()
+    page.get_by_role("button", name="Check my workflow").click()
     expect(page.locator("#prism-result")).to_contain_text("Model confidence 80%")
 
 

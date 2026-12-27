@@ -9,3 +9,5 @@ Added PostgreSQL transactions and idempotent schema initialization, alongside SQ
 Installed Neon CLI 9.25.0 using the project-local Node toolchain and installed Render CLI 2.46.1 from its official Windows release after verifying the published checksum. Both browser login flows started. Render blueprint validation requires an authenticated workspace. The local PostgreSQL suite still passes all 20 tests. Existing cloud resources have not been modified.
 
 Completed both CLI authorizations, linked the existing Neon Free project, preserved the existing local environment, and validated the Render blueprint. A Render Free service in Singapore deployed with live AI disabled. Public browser checks, session isolation and post-restart state checks passed. See [production verification](PRODUCTION_VERIFICATION.md).
+
+27 December 2026 IST. Implemented and locally verified the Mosaic creation panel, onboarding and guided exam workflow. Captures and test scope are in the [Mosaic UX report](MOSAIC_UX_IMPLEMENTATION.md). Public deployment was not changed during the redesign.

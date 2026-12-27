@@ -9,6 +9,8 @@
 <link rel="stylesheet" href="/style.css">
 <script src="/locales.js" defer></script>
 <script src="/app.js" defer></script>
+<script src="/studio.js" defer></script>
+<link rel="stylesheet" href="/studio.css">
 </head>
 <body>
 <aside class="sidebar">
@@ -20,6 +22,7 @@
     <button data-page="runs"><span>▷</span> Runs</button>
     <button data-page="approvals"><span>✓</span> Approvals</button>
     <button data-page="settings"><span>⚙</span> Settings</button>
+    <button id="tour-help" type="button"><span>?</span> Help</button>
   </nav>
   <div class="sidebar-footer">Powered by Sarvam AI</div>
 </aside>
@@ -27,6 +30,48 @@
 <header class="top"><div><div class="crumb">Workflow studio <span> / </span> <span id="mode">Offline replay</span></div><h1 id="title">Event request approval</h1></div>
 <div class="toolbar"><button id="undo" aria-label="Undo">↶</button><button id="redo" aria-label="Redo">↷</button><button id="test">▷ Test run</button><button id="publish" class="primary">↑ Publish</button></div></header>
 <div id="notice" role="status" aria-live="polite"></div>
+<section id="creation-stage" hidden aria-labelledby="creation-title">
+  <div class="creation-card">
+    <h1 id="creation-title">What would you like to automate?</h1>
+    <p class="creation-intro">Describe what should happen, in your own words.</p>
+    <div class="creation-language"><label id="creation-language-label" for="language">Your language</label><span id="creation-language-slot"></span></div>
+    <div class="method-row" role="group" aria-label="Input method">
+      <button type="button" data-method="speak" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4m-3 0h6"/></svg><span><b>Speak</b><small>Tell us what to do</small></span></button>
+      <button type="button" data-method="type" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h1m3 0h1m3 0h1m3 0h1M6 13h1m3 0h1m3 0h1m3 0h1m-11 3h8"/></svg><span><b>Type</b><small>Write instructions</small></span></button>
+      <button type="button" data-method="upload" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17a4 4 0 0 1-1-8 7 7 0 0 1 13-2 5 5 0 0 1 2 10m-7 4V11m-4 4 4-4 4 4"/></svg><span><b>Upload</b><small>Use a document</small></span></button>
+    </div>
+    <div id="method-speak" class="method-content speak-content">
+      <div id="creation-mic-slot"></div>
+      <strong id="speak-label">Tap to start speaking</strong><p>Speak naturally.</p>
+      <span id="recording-time" hidden></span>
+      <div id="recording-wave" hidden aria-hidden="true"></div>
+      <button type="button" id="cancel-recording" hidden>Cancel recording</button>
+      <details><summary>Voice settings</summary><div id="creation-voice-slot"></div></details>
+      <div id="creation-transcript-slot"></div>
+      <button type="button" id="refine-dictation" hidden>Make it clearer</button>
+    </div>
+    <div id="method-type" class="method-content" hidden>
+      <label for="creation-draft">Describe your task</label>
+      <textarea id="creation-draft" rows="4" maxlength="3000" placeholder="Tell MyFlow what should happen, and when..."></textarea>
+      <button id="clear-draft" type="button">Clear text</button>
+    </div>
+    <div id="method-upload" class="method-content upload-content" hidden>
+      <h2>Turn a document into a workflow</h2><p>Upload instructions, a procedure or a set of rules.</p>
+      <div id="document-drop"><button type="button" id="choose-document">Choose document</button>
+        <input id="creation-document" type="file" accept=".txt,.md,.pdf" hidden>
+        <p>TXT or Markdown up to 12 KB. One-page PDF up to 1 MB with live access.</p>
+      </div>
+      <p id="creation-document-status" role="status"></p>
+    </div>
+    <div class="example-row"><b>Try an example</b>
+      <button type="button" data-example="exam"><span aria-hidden="true">◇</span> Exam results</button>
+      <button type="button" data-example="invoice"><span aria-hidden="true">▤</span> Invoice approval</button>
+      <button type="button" data-example="leave"><span aria-hidden="true">▦</span> Leave requests</button>
+    </div>
+    <button type="button" id="creation-submit" class="primary" disabled>Create my workflow <span aria-hidden="true">→</span></button>
+    <footer>Powered by Sarvam AI</footer>
+  </div>
+</section>
 <div id="builder">
   <section class="workspace" aria-label="Workflow graph">
     <div class="canvas-tools"><button id="new">＋ Create</button><button id="add">＋ Step</button><button id="fit">Fit</button></div>
@@ -50,9 +95,11 @@
       <input type="file" id="audio-file" accept=".wav,.webm,audio/wav,audio/webm" hidden>
       <input id="instruction" aria-label="Workflow instruction" maxlength="3000" placeholder="Try: exam pass/fail at 50%">
       <button class="primary" aria-label="Preview instruction">➤</button>
+      <button type="button" id="compact-run" class="primary">Run workflow</button>
+      <details id="advanced-options"><summary>More options</summary><div id="advanced-controls"><button type="button" id="legacy-import">Import procedure</button></div></details>
     </form>
     <section class="transcript-review" id="prism-review">
-      <button type="button" id="review-instruction">Review with Prism</button>
+      <button type="button" id="review-instruction" title="Look for unclear steps or conditions before running.">Check my workflow</button>
       <p id="prism-result" role="status"></p>
     </section>
   </section>
@@ -61,4 +108,16 @@
 <section id="page" hidden></section>
 </main>
 <dialog id="dialog"><form id="dialog-form"><h2 id="dialog-title"></h2><div id="dialog-fields"></div><div class="actions"><button type="button" id="close-dialog">Cancel</button><button class="primary" id="dialog-submit">Continue</button></div></form></dialog>
+<dialog id="welcome" aria-labelledby="welcome-title">
+  <div class="welcome-tiles" aria-hidden="true"><i></i><i></i><i></i></div>
+  <h2 id="welcome-title">Welcome to MyFlow!</h2>
+  <p>Turn everyday instructions into workflows. Speak in your language, type an idea or upload a document.</p>
+  <div class="actions"><button class="primary" id="welcome-tour">Show me how</button><button id="welcome-dismiss">I'll explore myself</button></div>
+</dialog>
+<div id="tour-spotlight" hidden aria-hidden="true"></div>
+<section id="tour-card" hidden aria-labelledby="tour-title">
+  <button id="tour-close" type="button" aria-label="Close guided tour">×</button>
+  <p id="tour-progress"></p><h2 id="tour-title"></h2><p id="tour-description"></p>
+  <div class="actions"><button type="button" id="tour-skip">Skip tour</button><button type="button" id="tour-back">Back</button><button type="button" id="tour-own" hidden>Create my own workflow</button><button type="button" class="primary" id="tour-next">Next</button></div>
+</section>
 </body></html>
