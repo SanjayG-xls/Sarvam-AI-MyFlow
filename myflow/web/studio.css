@@ -57,3 +57,26 @@
 #recording-wave i{display:block;width:3px;height:22px;border-radius:3px;background:var(--mf-wave);transform:scaleY(.15)}
 .method-row button span{overflow-wrap:anywhere}
 #tour-card::before{content:"";position:absolute;left:calc(50% - 7px);top:-7px;width:12px;height:12px;background:var(--mf-panel);border-left:1px solid var(--mf-panel-border);border-top:1px solid var(--mf-panel-border);transform:rotate(45deg)}
+
+
+[data-mf-theme="dark"] #advanced-controls {
+  background: var(--mf-raised);
+  border-color: var(--mf-control);
+  box-shadow: var(--mf-float-shadow);
+}
+[data-mf-theme="dark"] #advanced-options summary:hover,
+[data-mf-theme="dark"] .method-row button[aria-pressed=false]:hover {
+  background: var(--mf-hover);
+}
+[data-mf-theme="dark"] .method-row button[aria-pressed=true]:enabled,
+[data-mf-theme="dark"] #creation-submit:enabled { background: var(--mf-action); }
+[data-mf-theme="dark"] .method-row button[aria-pressed=true]:enabled:hover,
+[data-mf-theme="dark"] #creation-submit:enabled:hover { background: var(--mf-action-hover); }
+[data-mf-theme="dark"] #creation-submit:disabled {
+  color: var(--mf-muted);
+  background: var(--mf-subtle);
+}
+[data-mf-theme="dark"] :is(#welcome,#tour-card),
+[data-mf-theme="dark"] #tour-card::before {
+  background: var(--mf-raised);
+}

@@ -75,14 +75,12 @@
   border-color: var(--mf-control);
 }
 [data-mf-theme="dark"] .sidebar button:not(:disabled) { border-color: transparent; }
-[data-mf-theme="dark"] #dock input { border: 0; }
 [data-mf-theme="dark"] .mic:not(:disabled) { border: 0; }
-[data-mf-theme="dark"] :is(.node,.tile) { border-color: var(--mf-control); }
-[data-mf-theme="dark"] :is(.node[data-kind=form],.node[data-kind=manual],.tile.trigger) { color: var(--mf-lilac-ink); border-color: var(--mf-lilac-line); }
-[data-mf-theme="dark"] :is(.node[data-kind=approval],.tile.approval,.tile.reminder) { color: var(--mf-peach-ink); border-color: var(--mf-peach-line); }
-[data-mf-theme="dark"] :is(.node[data-kind=notify],.node[data-kind=record],.tile.success,.outbox) { color: var(--mf-sage-ink); }
-[data-mf-theme="dark"] :is(.node[data-id=no],.tile.revision) { color: var(--mf-danger); }
-[data-mf-theme="dark"] .node[data-id=no] { background: var(--mf-node-danger); }
+[data-mf-theme="dark"] .tile { border-color: var(--mf-control); }
+[data-mf-theme="dark"] .tile.trigger { color: var(--mf-lilac-ink); border-color: var(--mf-lilac-line); }
+[data-mf-theme="dark"] :is(.tile.approval,.tile.reminder) { color: var(--mf-peach-ink); border-color: var(--mf-peach-line); }
+[data-mf-theme="dark"] :is(.tile.success,.outbox) { color: var(--mf-sage-ink); }
+[data-mf-theme="dark"] .tile.revision { color: var(--mf-danger); }
 [data-mf-theme="dark"] .workspace, [data-mf-theme="dark"] .graph {
   background-color: var(--mf-bg);
 }
@@ -156,7 +154,3 @@
 /* The condition editor remains readable while the tour highlights its node. */
 #inspector.tour-editor { position: relative; z-index: 31; }
 #tour-card { z-index: 32; }
-[data-mf-theme="dark"] .node:is([data-id=no], [data-branch=no]) {
-  color: var(--mf-danger);
-  background: var(--mf-node-danger);
-}
