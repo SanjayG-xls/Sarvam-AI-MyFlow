@@ -24,7 +24,10 @@ Built for the **Open Initiative** track of [Sarvam AI Year-End Hackathon 2026](h
 
 <p align="center">
   <a href="https://myflow-g5cr.onrender.com/">
-    <img src="assets/readme/open-demo.svg" width="540" alt="Launch the hosted MyFlow workflow sandbox">
+    <img src="assets/readme/open-demo.svg" width="475" valign="middle" alt="Working live site: open MyFlow on Render">
+  </a>
+  <a href="https://sanjayg-xls.github.io/Sarvam-AI-MyFlow/">
+    <img src="assets/readme/open-pages-demo.svg" width="185" valign="middle" alt="Demo site: open the GitHub Pages sandbox">
   </a>
 </p>
 
