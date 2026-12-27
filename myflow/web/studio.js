@@ -80,6 +80,10 @@ function chooseMethod(value, clearSample = true) {
 }
 
 function openCreation() {
+  if (!state.graph) {
+    notice("MyFlow is still loading. Try again once the workspace opens.");
+    return;
+  }
   if (!$("#creation-stage").hidden) return;
   if (state.page !== "builder") openPage("builder");
   moveControl("#language", "#creation-language-slot");
@@ -160,7 +164,9 @@ async function readDocument(file) {
 draft.value = localStorage.getItem("myflow-instruction-draft") || "";
 function localizeStudio() {
   const language = $("#language").value;
-  const labels = studioControls[language] || studioControls["en-IN"];
+  const labels = typeof studioControls === "undefined" ? null :
+    studioControls[language] || studioControls["en-IN"];
+  if (!labels) return;
   $("#creation-language-label").textContent = labels[0];
   document.querySelectorAll("[data-method] b").forEach((label,index)=>{
     label.textContent = labels[index+1];
@@ -181,7 +187,7 @@ for (const button of document.querySelectorAll("[data-method]")) button.onclick 
 for (const button of document.querySelectorAll("[data-example]")) button.onclick = () => chooseExample(button.dataset.example);
 $("#choose-document").onclick = () => $("#creation-document").click();
 $("#creation-document").onchange = event => {
-  readDocument(event.currentTarget.files[0]);
+  readDocument(event.currentTarget.files?.[0]);
   event.currentTarget.value = "";
 };
 const drop = $("#document-drop");
@@ -190,7 +196,7 @@ drop.ondragleave = () => drop.classList.remove("dragging");
 drop.ondrop = event => {
   event.preventDefault();
   drop.classList.remove("dragging");
-  readDocument(event.dataTransfer.files[0]);
+  readDocument(event.dataTransfer?.files?.[0]);
 };
 $("#cancel-recording").onclick = () => {
   if (state.recorder?.state !== "recording") return;
@@ -232,8 +238,9 @@ const tour = [
 ];
 
 function placeTour() {
-  if (tourStep < 0) return;
-  const selector = tour[tourStep][0];
+  const step = tour[tourStep];
+  if (!step) return;
+  const [selector] = step;
   const target = selector && $(selector);
   const card = $("#tour-card");
   const halo = $("#tour-spotlight");
@@ -250,6 +257,7 @@ function placeTour() {
 }
 
 function showTour(index) {
+  if (!tour[index] || !state.graph) return;
   tourStep = index;
   if (index < 4) {
     openCreation();
@@ -296,6 +304,10 @@ function endTour(keep = false) {
 }
 
 function startTour() {
+  if (!state.graph) {
+    notice("MyFlow is still loading. Try Help again once the workspace opens.");
+    return;
+  }
   if ($("#welcome").open) $("#welcome").close();
   tourReturn = {graph:state.graph,saved:state.saved,selected:state.selected,past:state.past,
     future:state.future,preview:state.preview,clarification:state.clarification,creating:state.creating,

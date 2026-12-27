@@ -52,6 +52,9 @@ function change(graph) {
   render();
 }
 function loadGraph(graph, saved = null) {
+  if (!Array.isArray(graph?.nodes) || !graph.nodes.length || !Array.isArray(graph.edges)) {
+    throw new Error("This workflow could not be loaded. Try another template or refresh MyFlow.");
+  }
   if (typeof closeCreation === "function") closeCreation();
   state.graph = clone(graph);
   state.saved = saved;
@@ -472,7 +475,7 @@ async function openPage(page) {
     const upload=element("input");
     upload.type="file";upload.accept=".json";upload.hidden=true;
     upload.onchange=()=>perform(async()=>{
-      const file=upload.files[0];
+      const file=upload.files?.[0];
       if (!file || file.size>64000) throw new Error("Choose a workflow JSON file under 64 KB");
       const graph=await api("validate",JSON.parse(await file.text()));
       await openPage("builder");
@@ -716,7 +719,7 @@ $("#upload-audio").onclick=()=>perform(()=>{
 });
 $("#audio-file").onchange=()=>perform(async()=>{
   const input=$("#audio-file");
-  const clip=input.files[0];
+  const clip=input.files?.[0];
   input.value="";
   if (!clip) return;
   const extension=clip.name.toLowerCase().split(".").pop();
@@ -736,7 +739,7 @@ return perform(()=>{
     file.setAttribute("aria-label","Procedure file");
     fields.append(file,element("p","Text files open locally. PDFs are sent to Sarvam only after you confirm. You can review extracted text before compilation."));
   },async ()=>{
-    const source=file.files[0];
+    const source=file.files?.[0];
     const pdf=source && /\.pdf$/i.test(source.name);
     if (pdf && (!live() || source.size>1000000)) {
       throw new Error("PDF import requires live reviewer access and a one-page file under 1 MB.");
@@ -779,6 +782,9 @@ document.querySelectorAll("nav button").forEach(item=>item.onclick=()=>perform((
 window.addEventListener("resize",()=>{if(state.graph&&state.page==="builder")renderGraph();});
 window.addEventListener("DOMContentLoaded",()=>perform(async()=>{
   const [templates,access]=await Promise.all([api("templates"),api("credits")]);
+  if (!Array.isArray(templates) || !templates.length) {
+    throw new Error("Workflow templates are unavailable. Refresh MyFlow to try again.");
+  }
   state.templates=templates;state.localReviewer=access.local_reviewer===true;
   $("#mode").textContent=live()?"Live Sarvam":"Offline replay";loadGraph(templates[0]);
   if (!localStorage.getItem("myflow-onboarding-v1")) {
