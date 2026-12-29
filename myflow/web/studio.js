@@ -152,7 +152,6 @@ async function readDocument(file) {
     if (sequence !== uploadSequence || method !== "upload") return;
     if (!text.trim() || text.length > 3000) throw new Error("Use a document with 1 to 3,000 characters of editable text.");
     draft.value = text;
-    preferences.setItem("myflow-instruction-draft", text);
     chooseMethod("type");
     notice("Review the extracted instructions from " + file.name + " before creating the workflow.");
     draft.focus();
@@ -161,7 +160,6 @@ async function readDocument(file) {
   }
 }
 
-draft.value = preferences.getItem("myflow-instruction-draft") || "";
 function localizeStudio() {
   const language = $("#language").value;
   const labels = typeof studioControls === "undefined" ? null :
@@ -179,7 +177,6 @@ $("#language").addEventListener("change", localizeStudio);
 localizeStudio();
 draft.oninput = () => {
   sample = null;
-  preferences.setItem("myflow-instruction-draft", draft.value);
   syncCreate();
 };
 $("#clear-draft").onclick = () => { draft.value = ""; draft.oninput(); draft.focus(); };
@@ -292,7 +289,7 @@ function showTour(index) {
 
 function endTour(keep = false) {
   tourStep = -1;
-  preferences.setItem("myflow-onboarding-v1","done");
+  completeOnboarding();
   $("#tour-card").hidden = true;
   $("#inspector").classList.remove("tour-editor");
   $("#tour-spotlight").hidden = true;
@@ -318,8 +315,8 @@ function startTour() {
   showTour(0);
 }
 $("#welcome-tour").onclick = startTour;
-$("#welcome-dismiss").onclick = () => { $("#welcome").close(); preferences.setItem("myflow-onboarding-v1","done"); };
-$("#welcome").addEventListener("cancel",()=>preferences.setItem("myflow-onboarding-v1","done"));
+$("#welcome-dismiss").onclick = () => { $("#welcome").close(); completeOnboarding(); };
+$("#welcome").addEventListener("cancel",()=>completeOnboarding());
 $("#tour-help").onclick = startTour;
 $("#tour-close").onclick = () => endTour();
 $("#tour-skip").onclick = () => endTour();
@@ -338,43 +335,6 @@ window.addEventListener("keydown", event => {
   if (event.key === "Escape" && tourStep >= 0 && !$("#dialog").open) endTour();
 });
 
-let feedbackAudio;
-const soundSwitch = element("button");
-soundSwitch.type = "button";
-function soundPreference() {
-  const enabled = preferences.getItem("myflow-sound-v1") === "on";
-  soundSwitch.textContent = enabled ? "Mute UI sounds" : "Enable UI sounds";
-  soundSwitch.setAttribute("aria-pressed", String(enabled));
-  return enabled;
-}
-soundSwitch.onclick = () => {
-  preferences.setItem("myflow-sound-v1", soundPreference() ? "off" : "on");
-  soundPreference();
-};
-$("#advanced-controls").append(soundSwitch);
-soundPreference();
-function tapFeedback() {
-  if (preferences.getItem("myflow-sound-v1") !== "on" || !window.AudioContext
-      || state.recorder?.state === "recording") return;
-  try {
-    feedbackAudio ??= new AudioContext();
-    feedbackAudio.resume().then(() => {
-      const oscillator = feedbackAudio.createOscillator();
-      const volume = feedbackAudio.createGain();
-      const now = feedbackAudio.currentTime;
-      oscillator.type = "sine";
-      oscillator.frequency.setValueAtTime(360, now);
-      oscillator.frequency.exponentialRampToValueAtTime(140, now+.05);
-      volume.gain.setValueAtTime(.025, now);
-      volume.gain.exponentialRampToValueAtTime(.001, now+.065);
-      oscillator.connect(volume).connect(feedbackAudio.destination);
-      oscillator.start(now);
-      oscillator.stop(now+.07);
-      oscillator.onended = () => { oscillator.disconnect(); volume.disconnect(); };
-    }).catch(()=>{});
-  } catch { /* Feedback is optional. */ }
-}
 document.addEventListener("click", event => {
-  if (event.target.closest("[data-method], [data-example], #creation-submit, #tour-next")) tapFeedback();
+  if (event.target.closest("[data-method], [data-example], #creation-submit, #tour-next")) window.myflowCue?.("press");
 });
-window.addEventListener("pagehide", () => feedbackAudio?.close().catch(()=>{}));

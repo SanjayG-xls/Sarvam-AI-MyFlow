@@ -1,4 +1,5 @@
 import json
+import re
 import sqlite3
 import time
 from contextlib import contextmanager
@@ -35,6 +36,27 @@ class Store:
             db.execute(f"CREATE TABLE IF NOT EXISTS session_keys (id INTEGER PRIMARY KEY, secret {binary} NOT NULL)")
             db.execute("""CREATE TABLE IF NOT EXISTS live_requests (
                 minute INTEGER, scope TEXT, count INTEGER, PRIMARY KEY (minute, scope))""")
+
+    def migrate_accounts(self):
+        clock = "DOUBLE PRECISION" if self.postgres else "REAL"
+        with self.transaction() as db:
+            if self.postgres:
+                db.execute("CREATE SCHEMA IF NOT EXISTS mf_access")
+                db.execute("REVOKE ALL ON SCHEMA mf_access FROM PUBLIC")
+            db.execute(f"""CREATE TABLE IF NOT EXISTS mf_members (
+                id TEXT PRIMARY KEY, issuer TEXT NOT NULL, subject TEXT NOT NULL, email TEXT NOT NULL,
+                activated {clock} NOT NULL, toured INTEGER NOT NULL, UNIQUE(issuer,subject))""")
+            db.execute(f"""CREATE TABLE IF NOT EXISTS mf_sessions (
+                token TEXT PRIMARY KEY, member TEXT NOT NULL REFERENCES mf_members(id),
+                expiry {clock} NOT NULL, credential TEXT NOT NULL)""")
+            db.execute(f"""CREATE TABLE IF NOT EXISTS mf_auth_limits (
+                id TEXT PRIMARY KEY, expires {clock} NOT NULL, count INTEGER NOT NULL)""")
+            db.execute(f"""CREATE TABLE IF NOT EXISTS mf_actions (
+                member TEXT NOT NULL REFERENCES mf_members(id), id TEXT NOT NULL,
+                fingerprint TEXT NOT NULL, period BIGINT NOT NULL,
+                state TEXT NOT NULL, result TEXT, global_id TEXT NOT NULL REFERENCES credits(id),
+                updated {clock} NOT NULL, PRIMARY KEY(member,id))""")
+            db.execute("CREATE INDEX IF NOT EXISTS mf_actions_period ON mf_actions(member,period)")
 
     @contextmanager
     def transaction(self):
@@ -140,6 +162,8 @@ class PostgresQueries:
         self.connection = connection
 
     def execute(self, sql, params=()):
+        # Keep account tables private while preserving the existing workflow schema.
+        sql = re.sub(r"\b(mf_members|mf_sessions|mf_auth_limits|mf_actions)\b", r"mf_access.\1", sql)
         return self.connection.execute(sql.replace("?", "%s"), params)
 
 

@@ -22,20 +22,20 @@ def test_postgres_production_and_restart(monkeypatch):
     monkeypatch.setenv("MYFLOW_PUBLIC_ORIGIN", origin)
     monkeypatch.setenv("MYFLOW_LIVE_ENABLED", "0")
     with TestClient(create_app(url), base_url=origin) as client:
-        assert "Secure" in client.get("/health").headers["set-cookie"]
+        assert "set-cookie" not in client.get("/health").headers
+        assert client.get("/").status_code == 200
+        assert client.get("/app", follow_redirects=False).status_code == 303
+        assert client.get("/api/workflows").status_code == 401
         graph = TEMPLATES[0].model_dump()
         assert client.post("/api/workflows", json={"graph": graph}).status_code == 403
-        assert client.post("/api/workflows", headers={"Origin": "https://other.test"},
-                           json={"graph": graph}).status_code == 403
-        saved = client.post("/api/workflows", headers={"Origin": origin},
-                            json={"graph": graph}).raise_for_status().json()
-        assert client.post("/api/live/speak", headers={"Origin": origin},
-                           json={"text": "No provider call"}).status_code == 503
-        token = client.cookies["myflow"]
-    with TestClient(create_app(url), base_url=origin, cookies={"myflow": token}) as client:
-        assert client.get("/api/workflows").json()[0]["id"] == saved["id"]
-    with TestClient(create_app(url), base_url=origin) as client:
-        assert client.get("/api/workflows").json() == []
+        assert client.post("/api/workflows", headers={"Origin":"https://other.test"},
+                           json={"graph":graph}).status_code == 403
+        assert client.post("/api/workflows", headers={"Origin":origin},
+                           json={"graph":graph}).status_code == 401
+        cookie = client.get("/api/auth/csrf").headers["set-cookie"]
+        assert "__Host-myflow-csrf=" in cookie and "Secure" in cookie and "HttpOnly" in cookie
+    with TestClient(create_app(url), base_url=origin) as restarted:
+        assert restarted.get("/api/credits").status_code == 401
 
     # Keep this test repeatable without clearing the persisted ledger.
     credits = CreditGuard(Store(url))

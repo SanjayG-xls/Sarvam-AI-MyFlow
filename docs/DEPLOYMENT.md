@@ -47,3 +47,7 @@ Schema initialization adds missing tables and history-ordering columns under a P
 To move existing data, stop writes first and take a consistent SQLite backup. From the repository root, run `python -m scripts.migrate_sqlite path/to/backup.sqlite` with the new PostgreSQL URL in `DATABASE_URL` before starting the destination app. The script refuses a destination that already contains application state, then imports the workflows, runs, private session key, and credit and rate records in one destination transaction.
 
 Keep `MYFLOW_LIVE_ENABLED=0` for the initial release or emergency shutdown. Do not configure a Sarvam key or reviewer token for the initial public sandbox. Health checks never call Sarvam.
+
+## Local account build
+
+Before deploying the account build, complete the branch-specific auth contract and controlled inbox checks in [Accounts and credits](AUTH_AND_CREDITS.md). Keep live AI disabled until the member session and existing provider cap have been verified.

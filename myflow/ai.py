@@ -5,6 +5,7 @@ import os
 import secrets
 import time
 from collections import OrderedDict
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from threading import Lock
 
@@ -44,18 +45,31 @@ class CreditGuard:
         except (KeyError, ValueError):
             raise HTTPException(503, "Live AI requires a verified Indus balance and per-action cap")
 
-    def reserve(self, model, request_id):
+    member_dispatch = ContextVar("member_dispatch", default=None)
+
+    def reserve_in(self, db, model, request_id):
         ceiling, amount = self.configuration()
+        used = db.execute("SELECT coalesce(sum(amount),0) FROM credits").fetchone()[0]
+        if db.execute("SELECT 1 FROM credits WHERE id=?", (request_id,)).fetchone():
+            raise HTTPException(409, "This live request was already attempted")
+        if used + amount > ceiling:
+            raise HTTPException(402, "Service-wide credit allowance exhausted")
+        db.execute("INSERT INTO credits VALUES(?,?,?,?,?,?)",
+                   (request_id, model, amount, "reserved", time.time(), "{}"))
+
+    def reserve(self, model, request_id):
         with self.store.transaction() as db:
-            used = db.execute("SELECT coalesce(sum(amount),0) FROM credits").fetchone()[0]
-            if db.execute("SELECT 1 FROM credits WHERE id=?", (request_id,)).fetchone():
-                raise HTTPException(409, "This live request was already attempted")
-            if used + amount > ceiling:
-                raise HTTPException(402, "Local credit phase allowance exhausted")
-            db.execute("INSERT INTO credits VALUES(?,?,?,?,?,?)",
-                       (request_id, model, amount, "reserved", time.time(), "{}"))
+            dispatch = self.member_dispatch.get()
+            if dispatch:
+                row = db.execute("""UPDATE credits SET model=?,status='dispatching' WHERE id=?
+                                    AND status='reserved' RETURNING id""", (model,dispatch)).fetchone()
+                if not row:
+                    raise HTTPException(409, "This live action has already been dispatched")
+            else:
+                self.reserve_in(db,model,request_id)
 
     def settle(self, request_id, status, evidence):
+        request_id = self.member_dispatch.get() or request_id
         with self.store.transaction() as db:
             db.execute("UPDATE credits SET status=?, evidence=? WHERE id=?",
                        (str(status), json.dumps(evidence), request_id))
@@ -90,7 +104,7 @@ class Sarvam:
     def call(self, token, model, path, *, body=None, data=None, files=None):
         key = self.authorize(token)
         request_id = hashlib.sha256(repr((model, body, data, files)).encode()).hexdigest()
-        cacheable = model in {"bulbul:v4-flash", "sarvam-translate:v1"}
+        cacheable = self.guard.member_dispatch.get() is None and model in {"bulbul:v4-flash", "sarvam-translate:v1"}
         if cacheable:
             with self.cache_lock:
                 cached = self.cache.get(request_id)

@@ -29,25 +29,74 @@ function button(label, action, className, cursor) {
   item.addEventListener("click", () => perform(action));
   return item;
 }
-function live() { return Boolean(state.token || state.localReviewer); }
+function live() { return Boolean(state.accountLive || state.token || state.localReviewer); }
 function notice(message = "") { $("#notice").textContent = message; }
 async function perform(action) {
   try { await action(); }
   catch (error) { notice(error.message); }
 }
+let csrfPromise;
+const pendingIntents = new Map();
+async function payloadKey(path, data) {
+  const encode = value => new TextEncoder().encode(value);
+  const hash = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),
+    byte => byte.toString(16).padStart(2,"0")).join("");
+  const payload = data instanceof FormData
+    ? await Promise.all(Array.from(data, async ([name,value]) =>
+        [name,typeof value === "string" ? value : [value.type,await hash(await value.arrayBuffer())]]))
+    : data;
+  return hash(encode(JSON.stringify([path,payload])));
+}
 async function api(path, data) {
-  const headers = {"X-Myflow-Token":state.token};
+  const headers = {};
+  const paid = path.startsWith("live/");
+  let intent;
+  if (state.token) headers["X-Myflow-Token"] = state.token;
+  if (data && state.member) {
+    csrfPromise ??= fetch("/api/auth/csrf", {cache:"no-store"})
+      .then(async response => {
+        if (!response.ok) throw new Error("Could not verify this request. Try again.");
+        return (await response.json()).csrf;
+      }).catch(error => { csrfPromise=null; throw error; });
+    headers["X-MyFlow-CSRF"] = await csrfPromise;
+  }
+  if (paid && state.member) {
+    if (state.memberBalance == null) throw new Error("Checking credits. Open the credit menu to retry.");
+    if (!state.memberBalance) throw new Error("No MyFlow credits left. Try a free example or wait for your refill.");
+    intent = await payloadKey(path,data);
+    if (!pendingIntents.has(intent)) {
+      if (pendingIntents.size >= 24) pendingIntents.delete(pendingIntents.keys().next().value);
+      pendingIntents.set(intent,crypto.randomUUID());
+    }
+    headers["Idempotency-Key"] = pendingIntents.get(intent);
+  }
   if (data && !(data instanceof FormData)) {
     headers["Content-Type"] = "application/json";
     data = JSON.stringify(data);
   }
-  const response = await fetch("/api/" + path, {method:data ? "POST" : "GET", headers, body:data});
-  const result = await response.json();
-  if (!response.ok) {
-    const error = Array.isArray(result.detail) ? result.detail.map(issue => issue.msg).join(". ") : result.detail;
-    throw new Error(error || "The request failed");
+  try {
+    const response = await fetch("/api/" + path, {method:data ? "POST" : "GET", headers, body:data, cache:"no-store"});
+    const result = await response.json();
+    if (!response.ok) {
+      if (response.status === 401 && state.member) location.replace("/auth");
+      if (response.status === 403) csrfPromise = null;
+      const detail = result.detail;
+      if (intent && response.status < 500 && response.status !== 409) pendingIntents.delete(intent);
+      const message = Array.isArray(detail) ? detail.map(issue => issue.msg).join(". ")
+        : typeof detail === "object" && detail ? detail.message || "No MyFlow credits left." : detail;
+      const error = new Error(message || "The request failed");
+      error.status = response.status;
+      throw error;
+    }
+    if (intent) pendingIntents.delete(intent);
+    return result;
+  } finally {
+    if (paid) void window.refreshMemberCredits?.();
   }
-  return result;
+}
+function completeOnboarding() {
+  if (state.member) void api("me/tour",{}).catch(error => notice(error.message));
+  else preferences.setItem("myflow-onboarding-v1","done");
 }
 function change(graph) {
   state.past.push(clone(state.graph));
@@ -269,10 +318,11 @@ function inspector() {
       const language=$("#language").value;
       const cacheKey=language+"\n"+text;
       if (!spoken.has(cacheKey)) {
-        if (!window.confirm("Send this summary to Sarvam for speech playback?")) return;
+        if (!window.confirm("Send this summary to Sarvam for speech playback? This uses 1 credit.")) return;
         spoken.set(cacheKey,(await api("live/speak",{text,language})).audio);
       }
       audio=new Audio("data:audio/wav;base64,"+spoken.get(cacheKey));
+      window.myflowHush?.();
       await audio.play();
     }));
     return;
@@ -465,6 +515,7 @@ async function openPage(page) {
     state.discardRecording=true;
     state.recorder.stop();
   }
+  const previous = state.page;
   state.page=page;
   notice();
   document.querySelectorAll("nav button").forEach(item => {
@@ -476,11 +527,17 @@ async function openPage(page) {
   $(".toolbar").hidden=page!=="builder";
   const panel=$("#page");
   panel.hidden=page==="builder";
+  if (previous !== page) window.myflowTabTurn?.(previous,page);
   if (page==="builder") {render();return;}
   $("#title").textContent=page[0].toUpperCase()+page.slice(1);
   panel.replaceChildren();
   if (page==="settings") {
     MyFlowMosaic.mount(panel, appearanceLabels[$("#language").value]);
+    if (state.member) {
+      panel.append(element("h2","Sarvam access"),
+        element("p",state.accountLive ? "Live AI is available to this account." : "Live Sarvam is currently offline. The workflow editor and sandbox are available."));
+      return;
+    }
     if (state.localReviewer) panel.append(element("p","Live reviewer access is enabled on this device."));
     panel.append(element("h2","Sarvam reviewer access"),
       element("p","Offline replay uses a saved example. Live requests send selected text or audio to Sarvam and require a reviewer token and a verified local credit allowance."));
@@ -581,12 +638,14 @@ function showTranscript(text) {
 }
 async function record() {
   if (state.recorder?.state==="recording") {state.recorder.stop();return;}
-  if (!live()) throw new Error("Microphone transcription requires live reviewer access. Try the typed replay command.");
+  if (!live()) throw new Error("Live transcription is unavailable. Try a typed offline example.");
+  if (state.member && !state.memberBalance && !state.recorder) throw new Error("Check your balance before recording a live command.");
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder || !MediaRecorder.isTypeSupported("audio/webm")) {
     throw new Error("WebM microphone capture is unavailable in this browser.");
   }
   audio?.pause();
-  const approval=window.confirm("Send this recording to Sarvam for transcription when recording ends?");
+  window.myflowHush?.();
+  const approval=window.confirm("Send this recording to Sarvam for transcription when recording ends? This uses 1 credit.");
   if (!approval) return;
   const mode=$("#voice-mode").value;
   const language=$("#language").value;
@@ -662,7 +721,7 @@ $("#dock").addEventListener("submit",event=>{
         "My answer: "+answer].join("\n") :
       answer || (state.creating?"Build an event approval workflow":"Add a reminder before approval");
     if (text.length>3000) throw new Error("Keep the instruction and clarification under 3,000 characters");
-    if (live() && !window.confirm("Send this instruction and the current graph to Sarvam?")) return;
+    if (live() && !window.confirm("Send this instruction and the current graph to Sarvam? This uses 1 credit.")) return;
     const current=state.graph;
     const startsNew=/^\s*(?:please\s+)?(?:create|build|make|design)\b/i.test(text);
     const examRequest=!live() && /\b(?:exam\w*|test scores?)\b/i.test(text)
@@ -740,7 +799,7 @@ $("#review-instruction").onclick=()=>perform(async()=>{
   const input=$("#transcript-review").hidden?$("#instruction"):$("#transcript-text");
   const text=input.value.trim();
   if (!text) throw new Error("Enter an instruction for Prism to review.");
-  if (!window.confirm("Send this instruction and graph to Sarvam Prism for advisory review?")) return;
+  if (!window.confirm("Send this instruction and graph to Sarvam Prism for advisory review? This uses 1 credit.")) return;
   const output=$("#prism-result");
   output.textContent="Reviewing with Prism…";
   $("#review-instruction").disabled=true;
@@ -769,7 +828,7 @@ $("#audio-file").onchange=()=>perform(async()=>{
   if (!["wav","webm"].includes(extension) || clip.size>2000000) {
     throw new Error("Choose a WAV or WebM clip under 2 MB.");
   }
-  if (!window.confirm("Send this audio clip to Sarvam for transcription?")) return;
+  if (!window.confirm("Send this audio clip to Sarvam for transcription? This uses 1 credit.")) return;
   await transcribe(new Blob([clip],{type:"audio/"+extension}),"clip."+extension);
 });
 function legacyCreate() {
@@ -793,7 +852,7 @@ return perform(()=>{
     let instruction=source && !pdf ? await source.text() : "";
     let sourceNote=source ? source.name : "";
     if (pdf) {
-      if (!window.confirm("Send this PDF to Sarvam Document AI for parsing?")) return;
+      if (!window.confirm("Send this PDF to Sarvam Document AI for parsing? This uses 1 credit.")) return;
       const data=new FormData();
       data.append("document",new Blob([source],{type:"application/pdf"}),"procedure.pdf");
       data.append("language",$("#language").value);
@@ -824,13 +883,14 @@ $("#fit").onclick=()=>{renderGraph();$("#canvas").scrollTo(0,0);};
 document.querySelectorAll("nav button").forEach(item=>item.onclick=()=>perform(()=>openPage(item.dataset.page)));
 window.addEventListener("resize",()=>{if(state.graph&&state.page==="builder")renderGraph();});
 window.addEventListener("DOMContentLoaded",()=>perform(async()=>{
-  const [templates,access]=await Promise.all([api("templates"),api("credits")]);
+  const [templates,access,account]=await Promise.all([api("templates"),api("credits"),api("me")]);
+  if (!account.legacy) {state.member=account;state.accountLive=access.live_enabled;window.initMemberControls?.(account);}
   if (!Array.isArray(templates) || !templates.length) {
     throw new Error("Workflow templates are unavailable. Refresh MyFlow to try again.");
   }
   state.templates=templates;state.localReviewer=access.local_reviewer===true;
   $("#mode").textContent=live()?"Live Sarvam":"Offline replay";loadGraph(templates[0]);
-  if (!preferences.getItem("myflow-onboarding-v1")) {
+  if (state.member ? !account.tour_completed : !preferences.getItem("myflow-onboarding-v1")) {
     openCreation();
     $("#welcome").showModal();
   }

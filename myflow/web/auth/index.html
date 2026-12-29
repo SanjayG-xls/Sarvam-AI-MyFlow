@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Sign in · MyFlow</title>
+<link rel="icon" href="/brand.svg">
+<script src="/mosaic/mosaic.js?v=ink-2"></script>
+<link rel="stylesheet" href="/mosaic/mosaic.css?v=ink-2">
+<link rel="stylesheet" href="/auth/auth.css">
+<link rel="stylesheet" href="/mosaic/cursors.css">
+<script type="module" src="/auth/auth.js"></script>
+</head>
+<body class="auth" data-mf-app>
+<header class="auth-header">
+ <a class="auth-brand" href="/"><img src="/brand.svg" alt="" width="34" height="34">MyFlow</a>
+ <div class="auth-tools"><button type="button" data-sound-switch aria-pressed="true"><span data-sound-label>Sound on</span></button>
+ <details><summary aria-label="Appearance"><span aria-hidden="true">?</span></summary><div data-mf-appearance-slot></div></details></div>
+</header>
+<main class="auth-main">
+ <section class="auth-intro" aria-label="MyFlow">
+  <h1>Your ideas.<br><em>Your flow.</em></h1>
+  <div class="auth-art">
+   <svg viewBox="0 0 440 345" aria-hidden="true"><path d="M26 142C12 50 164 16 287 45S439 114 420 214 320 310 149 299 44 260 26 142Z"/></svg>
+   <span class="art-mark wave" aria-hidden="true">▥</span><span class="art-mark check" aria-hidden="true">✓</span>
+   <img src="/home/microphone.webp" width="1254" height="1254" alt="">
+  </div>
+  <div class="auth-benefit"><strong aria-hidden="true">25</strong><div><b>25 credits every 8 hours</b><p>One credit per live AI action. Examples are free.</p></div></div>
+ </section>
+ <section class="auth-card" aria-labelledby="form-title">
+  <div class="auth-tabs" role="group" aria-label="Account action">
+   <button type="button" data-mode="signin" aria-pressed="true">Sign in</button>
+   <button type="button" data-mode="signup" aria-pressed="false">Sign up</button>
+  </div>
+  <h2 id="form-title" tabindex="-1">Welcome back</h2>
+  <p id="form-description">Sign in to open your MyFlow workspace.</p>
+  <form id="account-form">
+   <label for="email">Email address</label>
+   <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
+   <div id="password-row"><label for="password" id="password-label">Password</label>
+    <div class="auth-password"><input id="password" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required><button type="button" id="show-password" aria-controls="password" aria-pressed="false">Show</button></div>
+   </div>
+   <div id="code-row" hidden><label for="code">Six-digit code</label><input id="code" name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" disabled></div>
+   <p id="auth-status" role="status"></p>
+   <button type="submit" class="auth-primary" id="auth-submit">Sign in</button>
+   <div class="auth-secondary"><button type="button" id="forgot">Forgot password?</button><button type="button" id="resend" hidden>Resend code</button><button type="button" id="change-email" hidden>Change email</button></div>
+  </form>
+  <button type="button" class="auth-new" id="auth-new">Create an account</button>
+  <a href="/" class="auth-home">← Back to home</a>
+ </section>
+</main>
+</body>
+</html>

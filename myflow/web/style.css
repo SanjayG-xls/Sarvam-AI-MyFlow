@@ -78,3 +78,12 @@
   --node-ink: var(--mf-danger);
   --node-line: var(--mf-danger);
 }
+
+#member-controls{position:relative;z-index:7}
+#member-controls summary{min-height:44px;padding:8px;border:1px solid var(--mf-control);background:var(--mf-surface);border-radius:10px;cursor:pointer}
+#member-controls summary>span:first-child{color:var(--mf-peach-ink)}
+#member-controls[data-low] summary{background:var(--mf-peach);color:var(--mf-peach-ink)}
+.member-menu{position:absolute;right:0;top:100%;width:min(285px,calc(100vw - 40px));padding:12px;display:grid;gap:8px;overflow-wrap:anywhere;background:var(--mf-raised);border:1px solid var(--mf-control);border-radius:12px;box-shadow:var(--mf-float-shadow)}
+.member-menu a{color:var(--mf-brand)}
+.member-menu progress{width:100%;accent-color:var(--mf-action)}
+@media(max-width:600px){.member-menu{right:auto;left:0}}

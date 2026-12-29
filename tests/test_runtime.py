@@ -21,16 +21,16 @@ from myflow.templates import TEMPLATES
 
 def test_signed_session_survives_restart_and_rejects_tampering(tmp_path):
     database = tmp_path / "session.sqlite"
-    with TestClient(create_app(database)) as client:
+    with TestClient(create_app(database, legacy_test_mode=True)) as client:
         saved = client.post("/api/workflows", json={
             "graph": TEMPLATES[0].model_dump(),
         })
         assert saved.status_code == 200
         cookie = client.cookies["myflow"]
-    with TestClient(create_app(database), cookies={"myflow": cookie}) as client:
+    with TestClient(create_app(database, legacy_test_mode=True), cookies={"myflow": cookie}) as client:
         assert len(client.get("/api/workflows").json()) == 1
     replacement = "0" if cookie[-1] != "0" else "1"
-    with TestClient(create_app(database), cookies={"myflow": cookie[:-1] + replacement}) as client:
+    with TestClient(create_app(database, legacy_test_mode=True), cookies={"myflow": cookie[:-1] + replacement}) as client:
         response = client.get("/api/workflows")
         assert response.json() == []
         assert "myflow=" in response.headers["set-cookie"]
@@ -47,7 +47,7 @@ def test_bengali_cutoff_clarification(tmp_path):
 
 
 def test_offline_exam_template_and_custom_cutoff(tmp_path):
-    with TestClient(create_app(tmp_path / "offline.sqlite")) as client:
+    with TestClient(create_app(tmp_path / "offline.sqlite", legacy_test_mode=True)) as client:
         assert client.get("/api/templates").json()[-1]["title"] == "Examination pass/fail"
         instruction = "Create an exam pass-fail workflow"
         assert client.post("/api/replay", json={"text": instruction}).json()["status"] == "needs_clarification"
@@ -94,7 +94,7 @@ def test_graph_rejects_cycle():
 
 
 def test_session_replay_and_revision(tmp_path):
-    app = create_app(tmp_path / "db.sqlite")
+    app = create_app(tmp_path / "db.sqlite", legacy_test_mode=True)
     with TestClient(app) as client, TestClient(app) as guest:
         graph = client.get("/api/templates").json()[0]
         preview = client.post("/api/replay", json={"text": "Add a reminder before approval", "graph": graph})
@@ -217,7 +217,7 @@ def test_document_one_page_and_archive(guard):
 def test_local_reviewer_stays_on_loopback(tmp_path, monkeypatch):
     monkeypatch.setenv("MYFLOW_LOCAL_REVIEWER", "1")
     monkeypatch.setenv("MYFLOW_LIVE_TOKEN", "server-only")
-    app = create_app(tmp_path / "local.sqlite")
+    app = create_app(tmp_path / "local.sqlite", legacy_test_mode=True)
     with TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 40000)) as local:
         response = local.get("/api/credits")
         assert response.json()["local_reviewer"] is True
@@ -267,7 +267,7 @@ def test_dictate_and_prism_contracts(guard):
 def test_reviewer_session_rate_limit(tmp_path, monkeypatch):
     monkeypatch.setenv("MYFLOW_LIVE_TOKEN", "reviewer")
     monkeypatch.setenv("SARVAM_API_KEY", "test-key")
-    with TestClient(create_app(tmp_path / "rate.sqlite")) as client:
+    with TestClient(create_app(tmp_path / "rate.sqlite", legacy_test_mode=True)) as client:
         for _ in range(8):
             response = client.post("/api/live/compile",
                                    headers={"X-Myflow-Token": "reviewer"},

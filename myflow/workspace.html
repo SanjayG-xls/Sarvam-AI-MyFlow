@@ -11,11 +11,12 @@
 <link rel="stylesheet" href="/mosaic/mosaic.css?v=ink-2">
 <link rel="stylesheet" href="/style.css?v=ink-2">
 <script src="/locales.js?v=2" defer></script>
-<script src="/app.js?v=2" defer></script>
-<script src="/studio.js?v=2" defer></script>
+<script src="/app.js?v=member-1" defer></script>
+<script src="/studio.js?v=member-1" defer></script>
 <link rel="stylesheet" href="/studio.css?v=ink-2">
 <link rel="stylesheet" href="/mosaic/appearance.css?v=ink-2">
 <link rel="stylesheet" href="/mosaic/cursors.css">
+<script type="module" src="/auth/workspace.js"></script>
 </head>
 <body data-mf-app>
 <aside class="sidebar">
@@ -33,7 +34,11 @@
 </aside>
 <main>
 <header class="top"><div><div class="crumb">Workflow studio <span> / </span> <span id="mode">Offline replay</span></div><h1 id="title">Event request approval</h1></div>
-<div class="toolbar"><button id="undo" aria-label="Undo">↶</button><button id="redo" aria-label="Redo">↷</button><button id="test" data-mf-cursor="run">▷ Test run</button><button id="publish" class="primary">↑ Publish</button></div></header>
+<div class="toolbar">
+<details id="member-controls" hidden><summary><span aria-hidden="true">?</span> <span id="credit-stamp">Checking credits?</span></summary>
+<div class="member-menu"><strong id="member-email"></strong><progress id="credit-progress" aria-label="Available MyFlow credits" max="25" value="0"></progress>
+<p id="credit-time"></p><p>Each live AI action uses one MyFlow credit. Offline examples are free.</p>
+<a href="/#example">Free examples</a><button type="button" id="credit-retry" hidden>Retry</button><button type="button" id="member-logout">Sign out</button></div></details><button id="undo" aria-label="Undo">↶</button><button id="redo" aria-label="Redo">↷</button><button id="test" data-mf-cursor="run">▷ Test run</button><button id="publish" class="primary">↑ Publish</button></div></header>
 <div id="notice" role="status" aria-live="polite"></div>
 <section id="creation-stage" hidden aria-labelledby="creation-title">
   <div class="creation-card">
@@ -101,7 +106,7 @@
       <input id="instruction" aria-label="Workflow instruction" maxlength="3000" placeholder="Try: exam pass/fail at 50%">
       <button class="primary" aria-label="Preview instruction">➤</button>
       <button type="button" id="compact-run" data-mf-cursor="run" class="primary">Run workflow</button>
-      <details id="advanced-options"><summary>More options</summary><div id="advanced-controls"><button type="button" id="legacy-import" data-mf-cursor="upload">Import procedure</button></div></details>
+      <details id="advanced-options"><summary>More options</summary><div id="advanced-controls"><button type="button" data-sound-switch aria-pressed="true"><span data-sound-label>Sound on</span></button><button type="button" id="legacy-import" data-mf-cursor="upload">Import procedure</button></div></details>
     </form>
     <section class="transcript-review" id="prism-review">
       <button type="button" id="review-instruction" data-mf-cursor="assist" title="Look for unclear steps or conditions before running.">Check my workflow</button>

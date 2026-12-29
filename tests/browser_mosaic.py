@@ -10,7 +10,7 @@ from playwright.sync_api import expect, sync_playwright
 
 
 def main():
-    base = os.getenv("MYFLOW_TEST_URL", "http://127.0.0.1:8000")
+    base = os.getenv("MYFLOW_TEST_URL", "http://127.0.0.1:8000").rstrip("/") + "/app"
     captures = Path("docs/screenshots/mosaic")
     captures.mkdir(parents=True, exist_ok=True)
     edge = Path("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe")

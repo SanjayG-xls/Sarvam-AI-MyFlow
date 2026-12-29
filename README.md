@@ -225,3 +225,7 @@ The hosted sandbox has passed HTTPS and workflow smoke tests. Live AI remains di
 Built for the **Sarvam AI Year-End Hackathon 2026 · Open Initiative**.
 
 Thanks to Sarvam AI for the models and APIs.
+
+## Local accounts and credits
+
+The homepage remains public. The workspace at /app requires a verified account. The local account meter uses a 25-credit allowance per fixed eight-hour period. See [Accounts and credits](docs/AUTH_AND_CREDITS.md) for the test fixture, Neon setup and release gates.

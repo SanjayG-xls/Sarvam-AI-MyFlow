@@ -3,6 +3,7 @@ import hmac
 import os
 import re
 import secrets
+import sqlite3
 import time
 from pathlib import Path
 from typing import Annotated, Literal
@@ -11,9 +12,14 @@ from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from starlette.concurrency import run_in_threadpool
+
+from .accounts import Accounts
+from .member_credits import MemberCredits, file_fingerprint
 from fastapi.staticfiles import StaticFiles
 from pydantic import Field
+from psycopg import OperationalError as PostgresUnavailable
 
 from .ai import CreditGuard, Sarvam
 from .documents import normalize_pdf, parse_document
@@ -94,7 +100,7 @@ def exam_workflow(instruction):
                        summary=f"Built locally from the examination template. Scores of {threshold:g}% or higher pass.")
 
 
-def create_app(db_path=None):
+def create_app(db_path=None, *, identity_provider=None, legacy_test_mode=False, sarvam_transport=None):
     app = FastAPI(title="MyFlow", docs_url=None, redoc_url=None, openapi_url=None)
     production = os.getenv("MYFLOW_ENV") == "production"
     database = db_path or os.getenv("DATABASE_URL") or os.getenv("MYFLOW_DB", "data/myflow.sqlite")
@@ -108,7 +114,10 @@ def create_app(db_path=None):
             raise RuntimeError("Production requires durable PostgreSQL storage")
         if os.getenv("MYFLOW_LIVE_ENABLED") not in {"0", "1"}:
             raise RuntimeError("Explicitly configure production live AI access")
+    if production and (legacy_test_mode or sarvam_transport is not None):
+        raise RuntimeError("Guest test mode is unavailable in production")
     store = Store(database)
+    store.migrate_accounts()
     with store.transaction() as db:
         db.execute("INSERT INTO session_keys VALUES (1, ?) ON CONFLICT (id) DO NOTHING", (secrets.token_bytes(32),))
         session_key = db.execute("SELECT secret FROM session_keys WHERE id=1").fetchone()[0]
@@ -118,7 +127,9 @@ def create_app(db_path=None):
         signature = hmac.new(session_key, payload.encode("ascii"), hashlib.sha256).hexdigest()
         return f"{payload}.{signature}"
     guard = CreditGuard(store)
-    sarvam = Sarvam(guard)
+    sarvam = Sarvam(guard, transport=sarvam_transport)
+    accounts = Accounts(store, session_key, production, public_origin, identity_provider)
+    member_credits = MemberCredits(accounts, guard)
 
     def local_reviewer(request: Request):
         return (
@@ -134,6 +145,8 @@ def create_app(db_path=None):
         return x_myflow_token
 
     def limited_reviewer(request: Request, token: Annotated[str, Depends(reviewer_token)]):
+        if not legacy_test_mode:
+            token = os.getenv("MYFLOW_LIVE_TOKEN", "")
         sarvam.authorize(token)
         now = int(time.time()) // 60
         with store.transaction() as db:
@@ -145,8 +158,13 @@ def create_app(db_path=None):
                     raise HTTPException(429, "Live request limit reached. Try again next minute.",
                                         headers={"Retry-After": str(60 - int(time.time()) % 60)})
                 db.execute("""INSERT INTO live_requests VALUES (?, ?, 1)
-                              ON CONFLICT (minute, scope) DO UPDATE SET count=count+1""", (now, scope))
+                              ON CONFLICT (minute, scope) DO UPDATE SET count=live_requests.count+1""", (now, scope))
         return token
+
+    web = Path(__file__).parent / "web"
+    workspace = web.parent / "workspace.html"
+    builder_query_keys = ("workflow", "workflow_id", "run", "approval", "code", "state")
+    homepage_paths = {"/", "/brand.svg", "/mosaic/mosaic.js", "/mosaic/mosaic.css", "/mosaic/cursors.css", "/mosaic/paper.js"}
 
     @app.middleware("http")
     async def protect(request: Request, call_next):
@@ -161,6 +179,53 @@ def create_app(db_path=None):
             size = request.headers.get("content-length", "")
             if not size.isdecimal() or int(size) > 2_200_000:
                 return JSONResponse({"detail": "Request exceeds upload limits"}, 413)
+        path = request.url.path
+        builder = path in {"/app", "/app/", "/index.html"} or (
+            path == "/" and any(key in request.query_params for key in builder_query_keys)
+        )
+        private_api = path.startswith("/api/") and not (
+            path.startswith("/api/auth/") or path == "/api/health"
+        )
+        homepage = not builder and not private_api
+        try:
+            if legacy_test_mode and (builder or private_api):
+                response = await session_response(request, call_next)
+            elif builder or private_api:
+                account = await run_in_threadpool(accounts.current, request)
+                request.state.member = account
+                request.state.owner = account["id"]
+                if request.method == "POST":
+                    accounts.check_csrf(request)
+                response = await call_next(request)
+            else:
+                response = await call_next(request)
+        except HTTPException as error:
+            if builder and error.status_code in (401,403):
+                response = RedirectResponse("/auth", status_code=303)
+            elif builder:
+                response = FileResponse(web / "auth/index.html", status_code=503)
+            else:
+                response = JSONResponse({"detail": error.detail}, error.status_code, headers=error.headers)
+        except (sqlite3.OperationalError, PostgresUnavailable):
+            response = (FileResponse(web / "auth/index.html", status_code=503) if builder
+                        else JSONResponse({"detail":"Workspace storage is temporarily unavailable."}, 503))
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Permissions-Policy"] = (
+            "microphone=(), camera=(), geolocation=()" if homepage
+            else "microphone=(self), camera=(), geolocation=()"
+        )
+        if production:
+            response.headers["Strict-Transport-Security"] = "max-age=31536000"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "media-src 'self' data: blob:; frame-ancestors 'none'; object-src 'none'"
+        )
+        if builder or path == "/auth" or path.startswith("/api"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+    async def session_response(request, call_next):
         cookie = request.cookies.get("myflow", "")
         now = int(time.time())
         match = re.fullmatch(r"([a-f0-9]{32})\.([0-9]{1,12})\.[a-f0-9]{64}", cookie)
@@ -175,18 +240,56 @@ def create_app(db_path=None):
         if fresh:
             response.set_cookie("myflow", sign_session(request.state.owner, now), httponly=True, samesite="strict",
                                 secure=production or os.getenv("MYFLOW_SECURE_COOKIE") == "1", max_age=86400)
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["Referrer-Policy"] = "no-referrer"
-        response.headers["Permissions-Policy"] = "microphone=(self), camera=(), geolocation=()"
-        if production:
-            response.headers["Strict-Transport-Security"] = "max-age=31536000"
-        response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-            "media-src 'self' data: blob:; frame-ancestors 'none'; object-src 'none'"
-        )
-        if request.url.path.startswith("/api"):
-            response.headers["Cache-Control"] = "no-store"
         return response
+
+    @app.api_route("/", methods=["GET", "HEAD"])
+    def homepage(request: Request):
+        legacy = any(key in request.query_params for key in builder_query_keys)
+        return FileResponse(workspace if legacy else web / "home/index.html")
+
+    @app.api_route("/index.html", methods=["GET", "HEAD"])
+    @app.api_route("/app", methods=["GET", "HEAD"])
+    @app.api_route("/app/", methods=["GET", "HEAD"])
+    def builder():
+        return FileResponse(workspace)
+
+    @app.get("/auth")
+    def auth_page(request: Request):
+        try:
+            accounts.current(request)
+        except HTTPException:
+            return FileResponse(web / "auth/index.html")
+        return RedirectResponse("/app", status_code=303)
+
+    @app.get("/api/auth/csrf")
+    def auth_csrf(request: Request):
+        return accounts.csrf(request)
+
+    @app.post("/api/auth/logout")
+    def auth_logout(request: Request):
+        accounts.check_csrf(request)
+        return accounts.logout(request)
+
+    @app.post("/api/auth/{operation}")
+    async def auth_action(request: Request, operation: str):
+        accounts.check_csrf(request)
+        if int(request.headers.get("content-length", "0")) > 4096:
+            raise HTTPException(413, "Sign-in request is too large.")
+        try:
+            body = await request.json()
+        except (ValueError, UnicodeError):
+            raise HTTPException(400, "Invalid sign-in request.") from None
+        return await run_in_threadpool(accounts.form, request, operation, body)
+
+    @app.get("/api/me")
+    def me(request: Request):
+        return {"legacy": True} if legacy_test_mode else request.state.member
+
+    @app.post("/api/me/tour")
+    def complete_tour(request: Request):
+        with store.transaction() as db:
+            db.execute("UPDATE mf_members SET toured=1 WHERE id=?", (request.state.owner,))
+        return {"tour_completed": True}
 
     @app.get("/health")
     @app.get("/api/health")
@@ -248,38 +351,50 @@ def create_app(db_path=None):
 
     @app.get("/api/credits")
     def credits(request: Request, token: Annotated[str, Depends(reviewer_token)]):
+        if not legacy_test_mode:
+            live_enabled = bool(os.getenv("MYFLOW_LIVE_ENABLED") == "1"
+                                and os.getenv("MYFLOW_LIVE_TOKEN") and os.getenv("SARVAM_API_KEY"))
+            return {**member_credits.balance(request.state.owner), "live_enabled": live_enabled}
         expected = os.getenv("MYFLOW_LIVE_TOKEN")
         if not expected or not secrets.compare_digest(expected.encode(), token.encode()):
             return {"mode": "offline replay"}
         return {**guard.summary(), "local_reviewer": local_reviewer(request)}
 
+    def paid(request, operation, inputs, action):
+        if legacy_test_mode:
+            return action()
+        return member_credits.execute(request.state.owner,request.headers.get("idempotency-key"),
+                                      operation,inputs,action)
+
     @app.post("/api/live/compile")
-    def compile_graph(data: Instruction, token: Annotated[str, Depends(limited_reviewer)]):
+    def compile_graph(request: Request, data: Instruction, token: Annotated[str, Depends(limited_reviewer)]):
         if data.graph is None:
-            sarvam.authorize(token)
             exam = exam_workflow(data.text)
             if exam is not None:
                 return exam
-        return sarvam.compile(token, data.text, data.graph.model_dump() if data.graph else None)
+        return paid(request,"compile",data.model_dump(mode="json"),
+                    lambda: sarvam.compile(token, data.text, data.graph.model_dump() if data.graph else None))
 
     @app.post("/api/live/speak")
-    def speak(data: Speech, token: Annotated[str, Depends(limited_reviewer)]):
-        return sarvam.speak(token, data.text, data.language)
+    def speak(request: Request, data: Speech, token: Annotated[str, Depends(limited_reviewer)]):
+        return paid(request,"speak",data.model_dump(mode="json"),lambda: sarvam.speak(token, data.text, data.language))
 
     @app.post("/api/live/translate-label")
-    def translate_label(data: LabelTranslation, token: Annotated[str, Depends(limited_reviewer)]):
+    def translate_label(request: Request, data: LabelTranslation, token: Annotated[str, Depends(limited_reviewer)]):
         if not re.fullmatch(r"[A-Za-z][A-Za-z '\-]{0,99}", data.label):
             raise HTTPException(422, "Translate a plain English label without identifiers")
-        return sarvam.translate_label(token, data.label, data.target)
+        return paid(request,"translate",data.model_dump(mode="json"),
+                    lambda: sarvam.translate_label(token, data.label, data.target))
 
     @app.post("/api/live/parse-document")
-    def parse_pdf(document: Annotated[UploadFile, File()],
-                  language: Annotated[Language, Form()],
-                  token: Annotated[str, Depends(limited_reviewer)]):
+    def parse_pdf(request: Request, document: Annotated[UploadFile, File()],
+                  language: Annotated[Language, Form()], token: Annotated[str, Depends(limited_reviewer)]):
         content = document.file.read(1_000_001)
         if document.content_type != "application/pdf" or len(content) > 1_000_000:
             raise HTTPException(415, "Choose a one-page PDF under 1 MB")
-        return parse_document(guard, token, normalize_pdf(content), language)
+        normalized = normalize_pdf(content)
+        return paid(request,"document",[file_fingerprint(content),language],
+                    lambda: parse_document(guard, token, normalized, language))
 
     def read_clip(clip):
         formats = {"audio/webm": ("clip.webm", b"\x1a\x45\xdf\xa3"),
@@ -291,18 +406,23 @@ def create_app(db_path=None):
         return content, formats[mime][0], mime
 
     @app.post("/api/live/transcribe")
-    def transcribe(clip: Annotated[UploadFile, File()], language: Annotated[Language, Form()],
+    def transcribe(request: Request, clip: Annotated[UploadFile, File()], language: Annotated[Language, Form()],
                    token: Annotated[str, Depends(limited_reviewer)]):
-        return sarvam.transcribe(token, *read_clip(clip), language)
+        parts = read_clip(clip)
+        return paid(request,"transcribe",[file_fingerprint(parts[0]),parts[2],language],
+                    lambda: sarvam.transcribe(token, *parts, language))
 
     @app.post("/api/live/dictate")
-    def dictate(clip: Annotated[UploadFile, File()], language: Annotated[Language, Form()],
+    def dictate(request: Request, clip: Annotated[UploadFile, File()], language: Annotated[Language, Form()],
                 token: Annotated[str, Depends(limited_reviewer)]):
-        return sarvam.dictate(token, *read_clip(clip), language)
+        parts = read_clip(clip)
+        return paid(request,"dictate",[file_fingerprint(parts[0]),parts[2],language],
+                    lambda: sarvam.dictate(token, *parts, language))
 
     @app.post("/api/live/review")
-    def review(data: Instruction, token: Annotated[str, Depends(limited_reviewer)]):
-        return sarvam.review(token, data.text, data.graph.model_dump() if data.graph else None)
+    def review(request: Request, data: Instruction, token: Annotated[str, Depends(limited_reviewer)]):
+        return paid(request,"review",data.model_dump(mode="json"),
+                    lambda: sarvam.review(token, data.text, data.graph.model_dump() if data.graph else None))
 
     app.mount("/", StaticFiles(directory=Path(__file__).parent / "web", html=True), name="web")
     return app

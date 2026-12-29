@@ -1,0 +1,252 @@
+{
+  "version": 1,
+  "type": "fixed-local-samples",
+  "defaultLocale": "en",
+  "defaultScenario": "classroom",
+  "ui": {
+    "en": {
+      "language": "English",
+      "sample": "Sample workflow",
+      "changeRule": "Change the rule",
+      "testValue": "Test value",
+      "run": "See it run",
+      "reset": "Reset example",
+      "why": "Why this result?",
+      "yes": "Yes",
+      "no": "No",
+      "other": "Try the other path",
+      "cost": "This example runs here. No credits used.",
+      "steps": "Show the steps",
+      "return": "Back to the example",
+      "step": "Step",
+      "next": "Next",
+      "back": "Back",
+      "done": "Done",
+      "sentence": "Sentence",
+      "rule": "Rule",
+      "result": "Result"
+    },
+    "ta": {
+      "language": "தமிழ்",
+      "sample": "மாதிரி வேலைப்பாய்வு",
+      "changeRule": "விதியை மாற்றுங்கள்",
+      "testValue": "சோதனை மதிப்பு",
+      "run": "இயக்கிப் பாருங்கள்",
+      "reset": "மீட்டமை",
+      "why": "இந்த முடிவு ஏன்?",
+      "yes": "ஆம்",
+      "no": "இல்லை",
+      "other": "மற்ற பாதையைப் பாருங்கள்",
+      "cost": "இந்த மாதிரி இங்கேயே இயங்கும். கிரெடிட் செலவாகாது.",
+      "steps": "படிகளைக் காட்டு",
+      "return": "மாதிரிக்குத் திரும்பு",
+      "step": "படி",
+      "next": "அடுத்து",
+      "back": "பின்செல்",
+      "done": "முடிந்தது",
+      "sentence": "வாக்கியம்",
+      "rule": "விதி",
+      "result": "முடிவு"
+    },
+    "hi": {
+      "language": "हिन्दी",
+      "sample": "उदाहरण",
+      "changeRule": "नियम बदलें",
+      "testValue": "जाँच का मान",
+      "run": "चलाकर देखें",
+      "reset": "फिर से शुरू करें",
+      "why": "यह नतीजा क्यों आया?",
+      "yes": "हाँ",
+      "no": "नहीं",
+      "other": "दूसरा रास्ता देखें",
+      "cost": "यह उदाहरण यहीं चलता है। कोई क्रेडिट खर्च नहीं होता।",
+      "steps": "चरण दिखाएँ",
+      "return": "उदाहरण पर लौटें",
+      "step": "चरण",
+      "next": "आगे",
+      "back": "पीछे",
+      "done": "पूरा हुआ",
+      "sentence": "वाक्य",
+      "rule": "नियम",
+      "result": "नतीजा"
+    }
+  },
+  "dayForms": {
+    "en": {
+      "valueUnit": [
+        "day",
+        "days"
+      ],
+      "limitUnit": [
+        "day",
+        "days"
+      ]
+    },
+    "ta": {
+      "valueUnit": [
+        "நாள்",
+        "நாட்கள்"
+      ],
+      "limitUnit": [
+        "நாளை விட",
+        "நாட்களை விட"
+      ]
+    },
+    "hi": {
+      "valueUnit": [
+        "दिन",
+        "दिन"
+      ],
+      "limitUnit": [
+        "दिन",
+        "दिन"
+      ]
+    }
+  },
+  "scenarios": [
+    {
+      "id": "classroom",
+      "unit": "percent",
+      "op": "gte",
+      "value": 56,
+      "limit": 50,
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "alternateLimit": 60,
+      "yesId": "pass",
+      "noId": "retry",
+      "copy": {
+        "en": {
+          "title": "Classroom",
+          "input": "Exam score",
+          "limit": "Pass mark",
+          "sentence": "If the score is {limit}% or higher, mark it as a pass. Otherwise, ask for a retry.",
+          "condition": "Is the score at least {limit}%?",
+          "yes": "Pass",
+          "no": "Try again",
+          "yesWhy": "{value}% meets the {limit}% pass mark.",
+          "noWhy": "{value}% is below the {limit}% pass mark."
+        },
+        "ta": {
+          "title": "வகுப்பறை",
+          "input": "தேர்வு மதிப்பெண்",
+          "limit": "தேர்ச்சி வரம்பு",
+          "sentence": "மதிப்பெண் {limit}% அல்லது அதற்கு மேல் இருந்தால் தேர்ச்சி எனக் குறிக்கவும். இல்லையெனில் மீண்டும் முயற்சிக்கச் சொல்லவும்.",
+          "condition": "மதிப்பெண் {limit}% அல்லது அதற்கு மேலா?",
+          "yes": "தேர்ச்சி",
+          "no": "மீண்டும் முயற்சி",
+          "yesWhy": "{value}% என்பது {limit}% என்ற தேர்ச்சி வரம்பை எட்டுகிறது.",
+          "noWhy": "{value}% என்பது {limit}% என்ற தேர்ச்சி வரம்பை விடக் குறைவு."
+        },
+        "hi": {
+          "title": "कक्षा",
+          "input": "परीक्षा के अंक",
+          "limit": "पास होने के लिए ज़रूरी अंक",
+          "sentence": "अगर अंक {limit}% या उससे ज़्यादा हैं, तो पास लिखें। वरना फिर से कोशिश करने को कहें।",
+          "condition": "क्या अंक कम से कम {limit}% हैं?",
+          "yes": "पास",
+          "no": "फिर कोशिश करें",
+          "yesWhy": "{value}% अंक मिलने पर {limit}% की शर्त पूरी होती है।",
+          "noWhy": "{value}% अंक {limit}% से कम हैं।"
+        }
+      }
+    },
+    {
+      "id": "shop",
+      "unit": "inr",
+      "op": "gt",
+      "value": 6200,
+      "limit": 5000,
+      "min": 1000,
+      "max": 10000,
+      "step": 100,
+      "alternateLimit": 7000,
+      "yesId": "review",
+      "noId": "record",
+      "copy": {
+        "en": {
+          "title": "Shop",
+          "input": "Invoice amount",
+          "limit": "Review limit",
+          "sentence": "If an invoice is over ₹{limit}, ask the manager to review it. Otherwise, record it.",
+          "condition": "Is the invoice above ₹{limit}?",
+          "yes": "Ask the manager",
+          "no": "Record invoice",
+          "yesWhy": "₹{value} is above ₹{limit}, so a manager needs to review it.",
+          "noWhy": "₹{value} is within ₹{limit}, so the invoice can be recorded."
+        },
+        "ta": {
+          "title": "கடை",
+          "input": "பில் தொகை",
+          "limit": "சரிபார்ப்பு வரம்பு",
+          "sentence": "பில் தொகை ₹{limit}க்கு மேல் இருந்தால் மேலாளரிடம் சரிபார்க்கச் சொல்லவும். இல்லையெனில் அதைப் பதிவு செய்யவும்.",
+          "condition": "பில் தொகை ₹{limit}க்கு மேலா?",
+          "yes": "மேலாளரிடம் கேள்",
+          "no": "பில்லைப் பதிவு செய்",
+          "yesWhy": "₹{value} என்பது ₹{limit}க்கு மேல் இருப்பதால் மேலாளர் சரிபார்க்க வேண்டும்.",
+          "noWhy": "₹{value} என்பது ₹{limit} என்ற வரம்புக்குள் இருப்பதால் பில்லைப் பதிவு செய்யலாம்."
+        },
+        "hi": {
+          "title": "दुकान",
+          "input": "बिल की राशि",
+          "limit": "जाँच की सीमा",
+          "sentence": "अगर बिल ₹{limit} से ज़्यादा है, तो मैनेजर से जाँच करवाएँ। वरना बिल दर्ज करें।",
+          "condition": "क्या बिल ₹{limit} से ज़्यादा है?",
+          "yes": "मैनेजर से पूछें",
+          "no": "बिल दर्ज करें",
+          "yesWhy": "₹{value} की राशि ₹{limit} से ज़्यादा है, इसलिए मैनेजर की जाँच ज़रूरी है।",
+          "noWhy": "₹{value} की राशि ₹{limit} की सीमा में है, इसलिए बिल दर्ज किया जा सकता है।"
+        }
+      }
+    },
+    {
+      "id": "leave",
+      "unit": "days",
+      "op": "gt",
+      "value": 4,
+      "limit": 3,
+      "min": 1,
+      "max": 10,
+      "step": 1,
+      "alternateLimit": 5,
+      "yesId": "lead",
+      "noId": "queue",
+      "copy": {
+        "en": {
+          "title": "Leave request",
+          "input": "Days requested",
+          "limit": "Day limit",
+          "sentence": "If the request is for more than {limit} {limitUnit}, ask the team lead. Otherwise, add it to the usual queue.",
+          "condition": "More than {limit} {limitUnit}?",
+          "yes": "Ask the team lead",
+          "no": "Usual queue",
+          "yesWhy": "{value} {valueUnit} exceeds the limit of {limit} {limitUnit}. The team lead reviews it.",
+          "noWhy": "{value} {valueUnit} is within the limit of {limit} {limitUnit}. It joins the usual queue."
+        },
+        "ta": {
+          "title": "விடுப்பு",
+          "input": "கேட்ட நாட்கள்",
+          "limit": "நாள் வரம்பு",
+          "sentence": "விடுப்பு {limit} {limitUnit} அதிகமாக இருந்தால் குழுத் தலைவரிடம் கேட்கவும். இல்லையெனில் வழக்கமான வரிசையில் சேர்க்கவும்.",
+          "condition": "{limit} {limitUnit} அதிகமா?",
+          "yes": "குழுத் தலைவரிடம் கேள்",
+          "no": "வழக்கமான வரிசை",
+          "yesWhy": "{value} {valueUnit} என்பது {limit} {limitUnit} அதிகம். குழுத் தலைவர் பரிசீலிப்பார்.",
+          "noWhy": "விடுப்பு {value} {valueUnit}. அது {limit} {limitUnit} அதிகமில்லை. வழக்கமான வரிசையில் சேர்க்கப்படும்."
+        },
+        "hi": {
+          "title": "छुट्टी",
+          "input": "छुट्टी के दिन",
+          "limit": "दिनों की सीमा",
+          "sentence": "अगर छुट्टी {limit} दिन से ज़्यादा है, तो टीम लीड से पूछें। वरना आवेदन सामान्य कतार में डालें।",
+          "condition": "क्या छुट्टी {limit} दिन से ज़्यादा है?",
+          "yes": "टीम लीड से पूछें",
+          "no": "सामान्य कतार",
+          "yesWhy": "{value} दिन की छुट्टी {limit} दिन से ज़्यादा है। टीम लीड आवेदन देखेंगे।",
+          "noWhy": "{value} दिन की छुट्टी {limit} दिन की सीमा में है। आवेदन सामान्य कतार में जाएगा।"
+        }
+      }
+    }
+  ]
+}

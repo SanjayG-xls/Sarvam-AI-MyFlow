@@ -15,3 +15,9 @@ services:
         sync: false
       - key: MYFLOW_PUBLIC_ORIGIN
         sync: false
+      - key: MYFLOW_NEON_AUTH_URL
+        sync: false
+      - key: MYFLOW_AUTH_ENCRYPTION_KEY
+        sync: false
+      - key: MYFLOW_NEON_AUTH_CONTRACT_VERIFIED
+        value: "0"

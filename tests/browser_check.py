@@ -6,7 +6,7 @@ from playwright.sync_api import expect, sync_playwright
 
 
 def main():
-    base = os.getenv("MYFLOW_TEST_URL", "http://127.0.0.1:8000")
+    base = os.getenv("MYFLOW_TEST_URL", "http://127.0.0.1:8000").rstrip("/") + "/app"
     artifacts = Path("docs/screenshots")
     artifacts.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as playwright:
