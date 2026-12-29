@@ -36,3 +36,46 @@ def test_checkpoint_preserves_reserve_and_outstanding_spend(tmp_path, monkeypatc
     with pytest.raises(HTTPException) as frozen:
         guard.reserve("fixture","blocked-after-provider-402")
     assert frozen.value.status_code == 402
+
+@pytest.mark.parametrize("age", [60,3600,28800,86340,86400,86460,172800,259200,
+                                  604800,1209600,2592000,7776000])
+def test_budget_survives_age_and_reconnection(tmp_path, monkeypatch, age):
+    monkeypatch.setenv("MYFLOW_CREDIT_PHASE", "production")
+    store = Store(tmp_path / "aged.sqlite")
+    observed = datetime.now(timezone.utc)
+    reconcile(store, 450, 100, 10, observed, [])
+    CreditGuard(store).reserve("fixture", "first")
+    monkeypatch.setattr("myflow.ai.time.time", lambda: observed.timestamp() + age)
+    restarted = CreditGuard(Store(store.path))
+    with restarted.store.transaction() as db:
+        assert restarted.available_in(db) == (90, 10)
+
+
+def test_production_fails_closed_without_valid_checkpoint(tmp_path, monkeypatch):
+    monkeypatch.setenv("MYFLOW_CREDIT_PHASE", "production")
+    store = Store(tmp_path / "missing.sqlite")
+    guard = CreditGuard(store)
+    with pytest.raises(HTTPException, match="awaiting verification"):
+        guard.reserve("fixture","missing")
+    future = datetime.now(timezone.utc) + timedelta(hours=1)
+    with pytest.raises(ValueError):
+        reconcile(store,450,100,10,future,[])
+    with store.transaction() as db:
+        db.execute("INSERT INTO provider_budget VALUES(?,?,?,?,?)",
+                   ("future",future.timestamp(),450,100,10))
+    with pytest.raises(HTTPException, match="budget is unavailable"):
+        guard.reserve("fixture","future")
+
+
+def test_provider_denial_requires_reconciliation(tmp_path, monkeypatch):
+    monkeypatch.setenv("MYFLOW_CREDIT_PHASE", "production")
+    store = Store(tmp_path / "denial.sqlite")
+    guard = CreditGuard(store)
+    reconcile(store,450,100,10,datetime.now(timezone.utc),[])
+    guard.reserve("fixture","denied")
+    guard.settle("denied",402,{})
+    with pytest.raises(HTTPException) as error:
+        guard.reserve("fixture","blocked")
+    assert error.value.status_code == 402
+    reconcile(store,450,100,10,datetime.now(timezone.utc),["denied"])
+    guard.reserve("fixture","restored")

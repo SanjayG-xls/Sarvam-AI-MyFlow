@@ -147,6 +147,8 @@ def create_app(db_path=None, *, identity_provider=None, legacy_test_mode=False, 
     def limited_reviewer(request: Request, token: Annotated[str, Depends(reviewer_token)]):
         if not legacy_test_mode:
             token = os.getenv("MYFLOW_LIVE_TOKEN", "")
+        if production and os.getenv("MYFLOW_CREDIT_PHASE") != "production":
+            raise HTTPException(503, "Live AI production budget is unavailable")
         sarvam.authorize(token)
         now = int(time.time()) // 60
         with store.transaction() as db:
@@ -355,7 +357,9 @@ def create_app(db_path=None, *, identity_provider=None, legacy_test_mode=False, 
             owner = request.state.owner
             snapshot = member_credits.balance(owner)
             status = "member_empty" if not snapshot["remaining"] else "unavailable"
-            if status != "member_empty":
+            if status != "member_empty" and os.getenv("MYFLOW_LIVE_ENABLED") != "1":
+                status = "disabled"
+            if status == "unavailable" and (not production or os.getenv("MYFLOW_CREDIT_PHASE") == "production"):
                 try:
                     sarvam.authorize(os.getenv("MYFLOW_LIVE_TOKEN", ""))
                     with store.transaction() as db:
@@ -364,9 +368,10 @@ def create_app(db_path=None, *, identity_provider=None, legacy_test_mode=False, 
                         counts = db.execute("SELECT scope,count FROM live_requests WHERE minute=? AND scope IN (?,?)",
                                             (minute, "global", owner)).fetchall()
                     limited = any(row[1] >= (20 if row[0] == "global" else 8) for row in counts)
-                    status = ("unavailable" if available < amount else "rate_limited" if limited else "ready")
-                except HTTPException:
-                    pass
+                    status = ("budget_exhausted" if available < amount else "rate_limited" if limited else "ready")
+                except HTTPException as error:
+                    if error.status_code == 402:
+                        status = "budget_exhausted"
             return {**snapshot, "live_enabled": status == "ready", "live_status": status}
         expected = os.getenv("MYFLOW_LIVE_TOKEN")
         if not expected or not secrets.compare_digest(expected.encode(), token.encode()):

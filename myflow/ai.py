@@ -7,6 +7,7 @@ import time
 from collections import OrderedDict
 from contextvars import ContextVar
 from datetime import datetime, timezone
+from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
 from threading import Lock
 
 import httpx
@@ -54,15 +55,35 @@ class CreditGuard:
             return ceiling - used, amount
         budget = db.execute("""SELECT verified_at, balance, allowance, action_cap FROM provider_budget
                                ORDER BY verified_at DESC LIMIT 1""").fetchone()
-        if not budget or not 0 <= time.time() - budget[0] <= 86400:
+        if not budget:
             raise HTTPException(503, "Live AI budget is awaiting verification")
-        used = db.execute("""SELECT coalesce(sum(c.amount),0) FROM credits c
+        verified, balance, ceiling, cap = (float(value) for value in budget)
+        if (not all(map(math.isfinite, (verified, balance, ceiling, cap)))
+                or not 0 < verified <= time.time() or not 0 < cap <= 50
+                or not cap <= ceiling <= balance - 350):
+            raise HTTPException(503, "Live AI budget is unavailable")
+        self.check_provider_denials(db, verified)
+        rows = db.execute("""SELECT c.amount FROM credits c
                              LEFT JOIN provider_reconciled r ON r.credit_id=c.id
-                             WHERE r.credit_id IS NULL""").fetchone()[0]
+                             WHERE r.credit_id IS NULL""")
+        precision = Decimal("0.000001")
+        amounts = [Decimal(str(row[0])) for row in rows]
+        if any(not amount.is_finite() or amount < 0 for amount in amounts):
+            raise HTTPException(503, "Live AI accounting is unavailable")
+        used = sum(amount.quantize(precision, rounding=ROUND_CEILING) for amount in amounts)
+        allowance = min(Decimal(str(ceiling)), Decimal(str(balance)) - 350)
+        return max(Decimal(0), allowance.quantize(precision, rounding=ROUND_FLOOR) - used), (
+            Decimal(str(cap)).quantize(precision, rounding=ROUND_CEILING)
+        )
+
+    @staticmethod
+    def check_provider_denials(db, verified):
         if db.execute("""SELECT 1 FROM credits c LEFT JOIN provider_reconciled r ON r.credit_id=c.id
                          WHERE c.status='402' AND r.credit_id IS NULL LIMIT 1""").fetchone():
-            return 0, budget[3]
-        return min(budget[2], budget[1] - 350) - used, budget[3]
+            raise HTTPException(402, "Service-wide credit allowance exhausted")
+        if db.execute("SELECT 1 FROM credits WHERE status IN ('401','403') AND created>=? LIMIT 1",
+                      (verified,)).fetchone():
+            raise HTTPException(503, "Live AI service authorization is unavailable")
 
     def reserve_in(self, db, model, request_id):
         available, amount = self.available_in(db)
@@ -71,12 +92,17 @@ class CreditGuard:
         if amount > available:
             raise HTTPException(402, "Service-wide credit allowance exhausted")
         db.execute("INSERT INTO credits VALUES(?,?,?,?,?,?)",
-                   (request_id, model, amount, "reserved", time.time(), "{}"))
+                   (request_id, model, float(amount), "reserved", time.time(), "{}"))
 
     def reserve(self, model, request_id):
         with self.store.transaction() as db:
             dispatch = self.member_dispatch.get()
             if dispatch:
+                if os.getenv("MYFLOW_CREDIT_PHASE") == "production":
+                    budget = db.execute("SELECT max(verified_at) FROM provider_budget").fetchone()[0]
+                    if budget is None:
+                        raise HTTPException(503, "Live AI budget is unavailable")
+                    self.check_provider_denials(db, budget)
                 row = db.execute("""UPDATE credits SET model=?,status='dispatching' WHERE id=?
                                     AND status='reserved' RETURNING id""", (model,dispatch)).fetchone()
                 if not row:

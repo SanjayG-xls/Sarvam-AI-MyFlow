@@ -17,7 +17,7 @@ Tests reuse synthetic transcripts for compiler reruns. Published prices quote â‚
 
 ## Production budget checkpoints
 
-Production uses a separate database-backed policy when MYFLOW_CREDIT_PHASE is set to production. Checkpoints expire after 24 hours. The latest independently observed Indus balance, protected reserve of 350, approved allowance and verified per-action reservation bound new dispatches. Historical and unresolved amounts remain charged against the allowance until explicitly reconciled. HTTP 402 from Sarvam blocks subsequent dispatch until an operator reconciles the denial after a genuine new balance check.
+Production uses a separate database-backed policy when MYFLOW_CREDIT_PHASE is set to production. An approved checkpoint has no calendar expiry. Only the initial observation used to register a new checkpoint must be recent. The key-holder must account for spending by other clients because the local ledger cannot see it. The latest independently observed Indus balance, protected reserve of 350, approved allowance and verified per-action reservation bound new dispatches. Historical and unresolved amounts remain charged against the allowance until explicitly reconciled. HTTP 402 from Sarvam blocks subsequent dispatch until an operator reconciles the denial after a genuine new balance check.
 
 With live dispatch paused, obtain a new balance and match confirmed provider activity to local ledger IDs. Use an ignored file with one explicitly confirmed ID per line. Leave ambiguous or unreviewed entries out. Run the following using the authorized PostgreSQL connection loaded privately:
 

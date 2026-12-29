@@ -49,7 +49,9 @@ window.initMemberControls = member => {
       const snapshot = await api("credits");
       state.accountLive = snapshot.live_enabled === true;
       const statuses = {ready:"Live Sarvam AI", member_empty:"Credits used up",
-        rate_limited:"AI is busy. Try again in a minute.", unavailable:"Live AI paused"};
+        rate_limited:"AI is busy. Try again in a minute.",
+        budget_exhausted:"Shared AI allowance used up. You can still edit and test workflows.",
+        disabled:"Live AI paused", unavailable:"Live AI temporarily unavailable"};
       $account("#member-ai-status").textContent = statuses[snapshot.live_status] || "Live AI paused";
       $account("#mode").textContent = state.accountLive ? "Live Sarvam AI" : "Offline replay";
       return snapshot;
