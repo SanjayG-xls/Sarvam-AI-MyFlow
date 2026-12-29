@@ -9,13 +9,13 @@ export function createEffects(sound, reduce, marker, fragments) {
   let frame = 0;
   const audio = mountSoundSwitch(sound);
   const enabled = () => !document.hidden && !os.matches && !reduce.checked;
-  function cancel() {
+  function cancel(stopSound = true) {
     cancelAnimationFrame(frame);
     marker.setAttribute("visibility", "hidden");
     for (const animation of animations) animation.cancel();
     animations.clear();
     fragments.replaceChildren();
-    audio.hush();
+    if (stopSound) audio.hush();
   }
   const sync = () => {
     reduce.checked = read(motionSetting) === "on";

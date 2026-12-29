@@ -13,6 +13,7 @@ def test_homepage_keeps_public_reads_outside_builder_sessions(tmp_path, monkeypa
     with TestClient(create_app(database)) as client:
         for path in (
             "/", "/?utm_source=example", "/home/home.js", "/home/example.mjs",
+            "/home/chapters.js", "/home/chapters.css", "/auth/sfx/paper.wav",
             "/home/samples.json", "/home/microphone.webp", "/mosaic/mosaic.js",
             "/mosaic/cursors/pointer.png", "/brand.svg",
         ):
@@ -20,8 +21,11 @@ def test_homepage_keeps_public_reads_outside_builder_sessions(tmp_path, monkeypa
             assert response.status_code == 200
             assert "set-cookie" not in response.headers
             assert "microphone=()" in response.headers["permissions-policy"]
-        assert 'href="/app"' in client.get("/").text
-        assert "Workflow studio" not in client.get("/").text
+        home = client.get("/").text
+        assert 'href="/app"' in home
+        assert "Workflow studio" not in home
+        assert "data-stage" in home and home.count("data-page=") == 5
+        assert 'href="/home/chapters.css"' in home
 
         with sqlite3.connect(database) as db:
             for table in ("workflows", "runs", "credits", "live_requests"):

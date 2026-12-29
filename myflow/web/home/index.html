@@ -10,15 +10,16 @@
 <script src="/mosaic/mosaic.js?v=ink-2"></script>
 <link rel="stylesheet" href="/mosaic/mosaic.css?v=ink-2">
 <link rel="stylesheet" href="/home/home.css">
+<link rel="stylesheet" href="/home/chapters.css">
 <link rel="stylesheet" href="/mosaic/cursors.css">
 <script type="module" src="/home/home.js"></script>
 </head>
 <body class="home" data-mf-app>
 <a class="skip" href="#main">Skip to content</a>
-<header class="mast wrap" id="top">
-  <a class="wordmark" href="#top"><img src="/brand.svg" alt="" width="31" height="31">MyFlow</a>
-  <nav class="desktop-nav" aria-label="Homepage"><a href="#example">Try it</a><a href="#how">How it works</a><a href="#story">Our story</a><a href="#faq">FAQ</a></nav>
-  <details class="pop mobile-nav"><summary>Menu</summary><nav aria-label="Mobile homepage"><a href="#example">Try it</a><a href="#how">How it works</a><a href="#story">Our story</a><a href="#faq">FAQ</a></nav></details>
+<header class="mast wrap">
+  <a class="wordmark" href="#top" data-to="top"><img src="/brand.svg" alt="" width="31" height="31">MyFlow</a>
+  <nav class="desktop-nav" aria-label="Homepage"><a href="#example" data-to="example">Try it</a><a href="#story" data-to="story">Our story</a><a href="#how" data-to="how">How it works</a><a href="#faq" data-to="faq">FAQ</a></nav>
+  <details class="pop mobile-nav"><summary>Menu</summary><nav aria-label="Mobile homepage"><a href="#example" data-to="example">Try it</a><a href="#story" data-to="story">Our story</a><a href="#how" data-to="how">How it works</a><a href="#faq" data-to="faq">FAQ</a></nav></details>
   <details class="pop prefs"><summary aria-label="Preferences"><span aria-hidden="true">☼</span></summary>
     <div class="pop-panel">
       <div data-mf-appearance-slot></div>
@@ -28,17 +29,18 @@
   </details>
   <a class="action primary launch" href="/app">Open MyFlow <span aria-hidden="true">↗</span></a>
 </header>
-<main id="main">
+<main id="main" data-stage tabindex="-1">
+<div id="top" data-page="home"><div class="page-content">
 <section class="hero wrap" aria-labelledby="hero-title">
-  <div class="hero-copy">
+  <div class="hero-copy" data-enter>
     <h1 id="hero-title">Say it.<br><span>See it flow.</span></h1>
     <p>Describe a task in your own language. MyFlow turns your words into a visual workflow you can check, change and test.</p>
-    <div class="actions"><a class="action primary" data-play href="#example">Try a workflow <span aria-hidden="true">↓</span></a><a class="action quiet" href="#how">How it works <span aria-hidden="true">↘</span></a></div>
+    <div class="actions"><a class="action primary" data-play href="#example" data-to="example">Try a workflow <span aria-hidden="true">↓</span></a><a class="action quiet" href="#how" data-to="how">How it works <span aria-hidden="true">↘</span></a></div>
     <small>No sign-up. No credits used for this example.</small>
   </div>
-  <a class="hero-art" href="#example" data-play data-mf-cursor="run" aria-label="Play example">
+  <a class="hero-art" data-enter href="#example" data-to="example" data-play data-mf-cursor="run" aria-label="Play example">
     <svg class="hero-wire" viewBox="0 0 540 480" fill="none" aria-hidden="true"><path d="M73 123C124 28 338 18 434 100S525 234 457 260 303 297 368 394 487 434 508 366"/><path d="M457 260C491 278 525 277 530 246"/></svg>
-    <span class="art-tile speech" aria-hidden="true">▰<i></i><i></i><i></i></span>
+    <span class="art-tile speech" data-bridge aria-hidden="true">▰<i></i><i></i><i></i></span>
     <span class="art-tile decision" aria-hidden="true">◇</span>
     <span class="art-tile check" aria-hidden="true">✓</span>
     <span class="art-rule" id="hero-rule" aria-hidden="true">Pass at 50%</span>
@@ -46,10 +48,12 @@
     <span class="art-play">▶ &nbsp; Play example</span>
   </a>
 </section>
-<section class="play-section" id="example" aria-labelledby="example-title">
+</div></div>
+<div id="example" data-page="example"><div class="page-content">
+<section class="play-section" aria-labelledby="example-title">
   <div class="wrap">
-    <h2 id="example-title" tabindex="-1">Change one rule.<br>Watch what happens.</h2>
-    <div class="switchboard">
+    <h2 data-enter id="example-title" tabindex="-1">Change one rule. <br>Watch what happens.</h2>
+    <div class="switchboard" data-enter>
       <div class="choice-list" role="group" aria-label="Prepared scenarios">
         <button type="button" data-scenario="classroom" aria-pressed="true"><span aria-hidden="true">▤</span> <span data-title>Classroom</span></button>
         <button type="button" data-scenario="shop" aria-pressed="false"><span aria-hidden="true">▧</span> <span data-title>Shop</span></button>
@@ -57,9 +61,9 @@
       </div>
       <label class="lang-choice" for="example-language">Example language <select id="example-language"><option value="en">English</option><option value="ta" lang="ta">தமிழ்</option><option value="hi" lang="hi">हिन्दी</option></select></label>
     </div>
-    <div class="laboratory" id="laboratory" data-example="classroom" lang="en">
+    <div class="laboratory" data-enter id="laboratory" data-example="classroom" lang="en">
       <div class="paper">
-        <div class="note-head"><span class="note-icon" id="note-icon" aria-hidden="true">▤</span><span data-ui="sample">Sample workflow</span></div>
+        <div class="note-head"><span class="note-icon" data-bridge id="note-icon" aria-hidden="true">▤</span><span data-ui="sample">Sample workflow</span></div>
         <p id="sample-sentence">If the score is <mark>50</mark>% or higher, mark it as a pass. Otherwise, ask for a retry.</p>
         <label for="limit"><span id="limit-label">Pass mark</span><output id="limit-output" for="limit" aria-live="off">50%</output></label>
         <div class="range-row"><button type="button" id="minus" aria-label="Lower the limit">−</button><input id="limit" type="range" min="0" max="100" step="1" value="50" data-mf-native><button type="button" id="plus" aria-label="Raise the limit">+</button></div>
@@ -89,20 +93,24 @@
     </div>
   </div>
 </section>
-<section class="story wrap scene" id="story">
-  <div><h2>You already know the steps.</h2>
+</div></div>
+<div id="story" data-page="story"><div class="page-content">
+<section class="story wrap scene">
+  <div><h2 data-enter>You already know the steps.</h2>
   <p>A teacher can explain a pass mark in one sentence. A shop owner knows exactly when a bill needs a second look. Turning those instructions into software can mean learning unfamiliar tools and translating everything into English.</p>
   <p>I built MyFlow so people can start with the words they already use, see how the computer understood them and correct the rule before it runs.</p>
   <p class="signature">Sanjay G</p></div>
-  <div class="story-card">
+  <div class="story-card" data-enter>
     <div class="choice-list" role="group" aria-label="Show the instruction as"><button data-story="words" aria-pressed="true">My words</button><button data-story="flow" aria-pressed="false">My workflow</button></div>
-    <div id="story-note"><span class="big-quote" aria-hidden="true">“</span><p id="story-sentence">If the score is 50% or higher, mark it as a pass. Otherwise, ask for a retry.</p></div>
+    <div id="story-note"><span class="big-quote" data-bridge aria-hidden="true">“</span><p id="story-sentence">If the score is 50% or higher, mark it as a pass. Otherwise, ask for a retry.</p></div>
     <div id="story-flow" hidden><div class="story-rule" id="story-rule"></div><div class="story-paths"><span id="story-yes"></span><span id="story-no"></span></div><p id="story-result"></p></div>
   </div>
 </section>
-<section class="how-section scene" id="how">
-  <div class="wrap"><h2>From your words<br>to a workflow.</h2>
-    <div class="walkthrough">
+</div></div>
+<div id="how" data-page="how"><div class="page-content">
+<section class="how-section scene">
+  <div class="wrap"><h2 data-enter>From your words<br>to a workflow.</h2>
+    <div class="walkthrough" data-enter>
       <div class="walk-buttons" role="group" aria-label="Walkthrough steps">
         <button data-walk="0" aria-pressed="true"><span>01</span> Describe it</button>
         <button data-walk="1" aria-pressed="false"><span>02</span> Check the rule</button>
@@ -110,10 +118,10 @@
         <button data-walk="3" aria-pressed="false"><span>04</span> Test it safely</button>
       </div>
       <div class="walk-panel" id="walk-panel">
-        <div data-panel="0"><div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><h3>Describe it</h3><p>Speak, type, or review a procedure imported into the builder. Here’s a prepared example.</p><blockquote id="walk-sentence">If the score is 50% or higher, mark it as a pass.</blockquote></div>
+        <div data-panel="0"><div class="wave" data-bridge aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><h3>Describe it</h3><p>Speak, type, or review a procedure imported into the builder. Here’s a prepared example.</p><blockquote id="walk-sentence">If the score is 50% or higher, mark it as a pass.</blockquote></div>
         <div data-panel="1" hidden><h3>Check the rule</h3><p id="walk-condition"></p><p id="walk-operator"></p><p id="walk-paths"></p><p class="callout">Example clarification “What score counts as a pass?”</p></div>
         <div data-panel="2" hidden><h3>Make a change</h3><p id="walk-edit"></p><div class="actions"><button class="action" id="example-edit">Apply example edit</button><button class="action quiet" id="undo-example" disabled>Undo</button></div></div>
-        <div data-panel="3" hidden><h3>Test it safely</h3><p>An approval step can pause until a person makes a decision.</p><div class="callout"><strong>Example sandbox entry</strong><p id="walk-result"></p></div><a href="#example" data-play>Replay the selected path ↑</a></div>
+        <div data-panel="3" hidden><h3>Test it safely</h3><p>An approval step can pause until a person makes a decision.</p><div class="callout"><strong>Example sandbox entry</strong><p id="walk-result"></p></div><a href="#example" data-to="example" data-play>Replay the selected path ↑</a></div>
       </div>
     </div>
     <details class="fold integrations"><summary>Where Sarvam AI helps</summary><p>These tools are used in the builder when live reviewer access is available. The homepage examples are prepared and run locally.</p>
@@ -128,8 +136,10 @@
     </dl></details>
   </div>
 </section>
-<section class="faq wrap scene" id="faq">
-  <h2>Questions<br>before you try?</h2>
+</div></div>
+<div id="faq" data-page="faq"><div class="page-content">
+<section class="faq wrap scene">
+  <h2 data-enter>Questions<br>before you try?</h2>
   <div>
     <details class="fold"><summary>Can I try this without an account?</summary><p>Yes. The prepared examples run in your browser and use zero credits. Live builder requests depend on reviewer access.</p></details>
     <details class="fold"><summary>Can I change a rule?</summary><p>Yes. Change the threshold and the same input takes whichever branch the new condition selects. In the builder you can inspect and edit the actual workflow.</p></details>
@@ -137,10 +147,24 @@
     <details class="fold"><summary>Does this send real messages?</summary><p>No. The example changes only what you see here. Test runs in the builder record simulated actions in a sandbox outbox.</p></details>
   </div>
 </section>
-<section class="invitation wrap scene">
-  <div><img src="/brand.svg" width="45" height="45" alt=""><h2>What would you like to simplify?</h2><div class="actions"><a class="action primary" href="/app">Open MyFlow <span aria-hidden="true">↗</span></a><a class="action quiet" href="#example" data-play>Replay the example ↑</a></div></div>
+<section class="invitation wrap scene" data-enter>
+  <div><img data-bridge src="/brand.svg" width="45" height="45" alt=""><h2 data-enter>What would you like to simplify?</h2><div class="actions"><a class="action primary" href="/app">Open MyFlow <span aria-hidden="true">↗</span></a><a class="action quiet" href="#example" data-to="example" data-play>Replay the example ↑</a></div></div>
 </section>
-</main>
 <footer class="wrap footer"><span>By Sanjay G · Independent Open Initiative entry</span><nav aria-label="Project links"><a href="https://github.com/SanjayG-xls/Sarvam-AI-MyFlow">GitHub ↗</a><a href="https://www.sarvam.ai/year-end-hackathon">Sarvam hackathon ↗</a></nav></footer>
+</div></div>
+<div data-tile aria-hidden="true"></div>
+</main>
+<nav id="pager" class="wrap" aria-label="Page navigation" hidden>
+  <button data-step="-1" aria-label="Previous page"><span aria-hidden="true">↑</span> <b>Previous</b></button>
+  <div data-dots>
+    <a href="#top" data-to="top" aria-label="Home"><i></i></a>
+    <a href="#example" data-to="example" aria-label="Try it"><i></i></a>
+    <a href="#story" data-to="story" aria-label="Our story"><i></i></a>
+    <a href="#how" data-to="how" aria-label="How it works"><i></i></a>
+    <a href="#faq" data-to="faq" aria-label="FAQ"><i></i></a>
+  </div>
+  <span id="chapter-count" aria-live="polite">01 / 05</span>
+  <button data-step="1" aria-label="Next page"><b>Try it</b> <span aria-hidden="true">↓</span></button>
+</nav>
 </body>
 </html>

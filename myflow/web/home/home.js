@@ -1,4 +1,4 @@
-import { paperTurn, cancelPaperTurn } from "../mosaic/paper.js";
+import { mountScenes } from "./chapters.js";
 import { exampleText, limitFor } from "./example.mjs";
 import { createEffects } from "./effects.mjs";
 
@@ -18,6 +18,7 @@ const scenario = () => model.scenarios.find(item => item.id === state.id);
 const range = $("#limit");
 const paper = $(".paper");
 const graph = $("#diagram");
+const stage = $("#main");
 const result = $("#sample-result");
 const wireIn = $("#wire-in");
 const wireYes = $("#wire-yes");
@@ -27,10 +28,9 @@ let current;
 let measureFrame;
 let lastAnnouncement = "";
 let settledBranch;
-let heroTrace;
+let playAfterTurn = false;
 function stopPlayback() {
-  heroTrace?.disconnect();
-  heroTrace = null;
+  playAfterTurn = false;
   effects.cancel();
 }
 
@@ -51,7 +51,9 @@ function wire(from, to, container) {
   return `M ${x} ${y} C ${x} ${bend} ${tx} ${bend} ${tx} ${ty}`;
 }
 function measure() {
-  const rect = graph.getBoundingClientRect();
+  // Measure in page coordinates, never the tilted sheet mid-transition.
+  if (!graph.offsetWidth || stage.hasAttribute("data-moving")) return;
+  const rect = $("#wires").getBoundingClientRect();
   const input = $(".graph-input");
   const rule = $(".graph-rule");
   wireIn.setAttribute("d", wire(input, rule, rect));
@@ -174,7 +176,8 @@ $("#run").onclick = () => {
   stopPlayback();
   if (effects.enabled()) {
     const box = graph.getBoundingClientRect();
-    if (box.top < 0 || box.bottom > innerHeight) graph.scrollIntoView({ block: "center", behavior: "instant" });
+    const viewport = stage.getBoundingClientRect();
+    if (box.top < viewport.top || box.bottom > viewport.bottom) graph.scrollIntoView({ block: "center", behavior: "instant" });
   }
   run();
 };
@@ -184,30 +187,17 @@ for (const button of $$("[data-scenario]")) button.onclick = () => {
   state.id = button.dataset.scenario;
   render();
   effects.animate(paper, [{ opacity: .65, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], 260);
-  effects.tone("select");
+  effects.tone("tab");
   announce();
 };
 $("#example-language").onchange = event => {
   stopPlayback();
+  effects.tone("tab");
   state.locale = event.target.value;
   render();
   effects.animate($("#sample-sentence"), [{ opacity: .65 }, { opacity: 1 }], 140);
   announce();
 };
-for (const anchor of $$("[data-play]")) anchor.addEventListener("click", () => {
-  stopPlayback();
-  requestAnimationFrame(() => {
-    $("#example-title").focus({ preventScroll: true });
-    if (!effects.enabled() || typeof IntersectionObserver !== "function") { run(false); return; }
-    heroTrace = new IntersectionObserver((entries, observer) => {
-      if (heroTrace !== observer || !entries.some(entry => entry.isIntersecting)) return;
-      observer.disconnect();
-      heroTrace = null;
-      run(false);
-    }, { threshold: .15 });
-    heroTrace.observe(graph);
-  });
-});
 function updateGuide() {
   const index = state.guide;
   $("#sample-guide").hidden = index < 0;
@@ -236,6 +226,8 @@ $("#guide-next").onclick = () => { state.guide++; updateGuide(); $("#guide-title
 $("#guide-back").onclick = () => { state.guide--; updateGuide(); $("#guide-title").focus(); };
 $("#guide-done").onclick = closeGuide;
 for (const button of $$("[data-story]")) button.onclick = () => {
+  if (button.getAttribute("aria-pressed") === "true") return;
+  effects.tone("tab");
   const flow = button.dataset.story === "flow";
   $("#story-note").hidden = flow;
   $("#story-flow").hidden = !flow;
@@ -244,6 +236,8 @@ for (const button of $$("[data-story]")) button.onclick = () => {
     [{ opacity: .5, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], 460);
 };
 for (const button of $$("[data-walk]")) button.onclick = () => {
+  if (state.walk === Number(button.dataset.walk)) return;
+  effects.tone("tab");
   state.walk = Number(button.dataset.walk);
   for (const item of $$("[data-walk]")) item.setAttribute("aria-pressed", String(item === button));
   for (const panel of $$("[data-panel]")) panel.hidden = Number(panel.dataset.panel) !== state.walk;
@@ -264,14 +258,14 @@ $("#undo-example").onclick = () => {
 for (const pop of $$(".pop")) {
   pop.addEventListener("toggle", () => { if (pop.open) for (const other of $$(".pop")) if (other !== pop) other.open = false; });
   pop.addEventListener("click", event => {
-    if (event.target.closest("a")) { pop.open = false; $(event.target.closest("a").hash)?.focus?.(); }
+    if (event.target.closest("a")) pop.open = false;
   });
 }
 document.addEventListener("keydown", event => {
   if (event.key !== "Escape") return;
   const pop = $(".pop[open]");
   if (pop) { pop.open = false; pop.querySelector("summary").focus(); }
-  else if (state.guide >= 0) closeGuide();
+  else if (state.guide >= 0 && !$("#example").hidden) closeGuide();
   stopPlayback();
 });
 window.addEventListener("pagehide", stopPlayback);
@@ -279,28 +273,39 @@ document.addEventListener("visibilitychange", stopPlayback);
 for (const detail of $$(".fold")) detail.addEventListener("toggle", () => {
   if (detail.open) for (const body of [...detail.children].slice(1)) effects.animate(body, [{ opacity: .4, transform: "translateY(-3px)" }, { opacity: 1, transform: "none" }], 180);
 });
-let chapter;
-let scrollTimer;
-const chapters = [$(".hero"),$("#example"),$("#story"),$("#how"),$("#faq"),$(".invitation")];
-const currentChapter = () => chapters.reduce((index,section,i) =>
-  section.getBoundingClientRect().top < innerHeight*.5 ? i : index,0);
-chapter = currentChapter();
-window.addEventListener("scroll", () => {
-  clearTimeout(scrollTimer);
-  scrollTimer = setTimeout(() => {
-    const next = currentChapter();
-    if (next === chapter) return;
-    const direction = next > chapter ? 1 : -1;
-    chapter = next;
-    effects.tone("page",direction);
-    paperTurn(chapters[next].querySelector("h1,h2"), direction);
-  }, 140);
-}, {passive:true});
-window.addEventListener("pageshow", event => {
-  if (event.persisted) chapter = currentChapter();
+// Enhance only the public route. Preserve original anchors and all demo state.
+const labels = ["Home", "Try it", "Our story", "How it works", "FAQ"];
+let lastPage = 0;
+const scenes = mountScenes(stage, {
+  quiet: () => !effects.enabled(),
+  suspended: () => Boolean($(".pop[open]")),
+  onPage(page, index, previous, trigger) {
+    if (previous) {
+      stopPlayback();
+      playAfterTurn = trigger?.hasAttribute("data-play") && page.id === "example";
+      if (page.id === "example") measure();
+      effects.tone("page", index > lastPage ? 1 : -1);
+    }
+    lastPage = index;
+    text("#chapter-count", `0${index + 1} / 0${labels.length}`);
+    text('#pager [data-step="1"] b', labels[index + 1] || "Next");
+    document.title = "MyFlow · " + (index ? labels[index] : "Say it. See it flow.");
+  },
+  onSettled(page) {
+    if (page.id === "example") {
+      scheduleMeasure();
+      if (playAfterTurn) run(false);
+    }
+    playAfterTurn = false;
+  }
 });
-$("#home-motion").addEventListener("change", cancelPaperTurn);
-window.addEventListener("pagehide",()=>clearTimeout(scrollTimer));
+document.body.setAttribute("data-scenes-ready", "");
+$("#pager").hidden = false;
+$("#home-motion").addEventListener("change", scenes.syncMotion);
+window.addEventListener("pagehide", scenes.settle);
+window.addEventListener("pageshow", event => {
+  if (event.persisted) { scenes.sync(); scheduleMeasure(); }
+});
 render();
 settledBranch = current.id;
 effects.animate($(".hero-art img"), [{ transform: "translateY(10px) rotate(-2deg)", opacity: .7 }, { transform: "none", opacity: 1 }], 500);
@@ -315,16 +320,9 @@ art.addEventListener("pointermove", event => {
   $$(".art-tile").forEach((tile, i) => { tile.style.translate = `${x * (i + 1) * 4}px ${y * (i + 1) * 4}px`; });
 });
 art.addEventListener("pointerleave", () => $$(".art-tile").forEach(tile => tile.style.removeProperty("translate")));
+// The graph can be offscreen on small screens. Do not cancel page audio.
 if (typeof IntersectionObserver === "function") {
-  const observer = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      effects.animate(entry.target, [{ transform: "translateY(7px)" }, { transform: "none" }], 350);
-      observer.unobserve(entry.target);
-    }
-  }, { threshold: .12 });
-  for (const element of $$(".story-card,.walk-panel,.invitation>div")) observer.observe(element);
   new IntersectionObserver(entries => {
-    if (entries.some(entry => !entry.isIntersecting)) effects.cancel();
+    if (entries.some(entry => !entry.isIntersecting)) effects.cancel(false);
   }).observe(graph);
 }
