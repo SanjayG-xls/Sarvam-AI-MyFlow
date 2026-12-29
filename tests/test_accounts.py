@@ -201,3 +201,23 @@ def test_recovery_revokes_other_device_and_does_not_reset_credits(auth):
         assert post(second,"/api/auth/signin",{"email":address,"password":"new-passphrase"}).is_success
         assert second.get("/api/credits").json()["remaining"]==24
         assert len(calls)==1
+
+def test_neon_adapter_accepts_managed_session_cookie(monkeypatch):
+    from myflow.accounts import NeonIdentity
+
+    original_client = httpx.Client
+    def send(request):
+        if request.url.path.endswith("/sign-in/email"):
+            return httpx.Response(
+                200, json={"user":{"emailVerified":True}},
+                headers={"Set-Cookie":"__Secure-neon-auth.session_token=local.fixture; Secure; HttpOnly"},
+            )
+        assert request.headers["cookie"] == "__Secure-neon-auth.session_token=local.fixture"
+        return httpx.Response(200, json={"user":{"emailVerified":True}})
+    def factory(**kwargs):
+        return original_client(transport=httpx.MockTransport(send), **kwargs)
+    monkeypatch.setattr(httpx,"Client",factory)
+    provider = NeonIdentity("https://fixture.neon.tech/neondb/auth",ORIGIN)
+    _, cookie = provider.call("signin", {"email":"test@example.test"})
+    result, _ = provider.call("session", cookie=cookie)
+    assert result["user"]["emailVerified"] is True

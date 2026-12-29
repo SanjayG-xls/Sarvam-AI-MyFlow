@@ -154,7 +154,7 @@ export function mountScenes(stage, options = {}) {
         run(
           part,
           [
-            { transform: "translateY(" + 26 * dir + "px)", opacity: 0.1 },
+            { transform: "translateY(" + 26 * dir + "px)", opacity: 0.62 },
             { transform: "none", opacity: 1 },
           ],
           t * 0.43,

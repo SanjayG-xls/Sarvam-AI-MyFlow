@@ -25,7 +25,7 @@ OPERATIONS = {
     "session": ("GET", "/get-session"),
     "logout": ("POST", "/sign-out"),
 }
-TOKEN_COOKIE = re.compile(r"(?:__Secure-)?better-auth\.session_token")
+TOKEN_COOKIE = re.compile(r"(?:__Secure-)?(?:neon-auth|neonauth|better-auth)\.session_token")
 
 
 class NeonIdentity:
@@ -286,7 +286,10 @@ class Accounts:
         if operation in {"signin", "verify"} and credential:
             return self.activate(request, credential)
         if operation == "signin":
-            raise HTTPException(403, "Verify your email to continue.")
+            user = info.get("user") if isinstance(info, dict) else None
+            if isinstance(user, dict) and user.get("emailVerified") is False:
+                raise HTTPException(403, "Verify your email to continue.")
+            raise HTTPException(503, "Sign-in succeeded but the provider session could not be opened. Try again.")
         return JSONResponse({"authenticated": False})
 
     def logout(self, request):
