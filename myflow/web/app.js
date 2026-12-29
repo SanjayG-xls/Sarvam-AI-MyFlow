@@ -645,7 +645,7 @@ async function record() {
   }
   audio?.pause();
   window.myflowHush?.();
-  const approval=window.confirm("Send this recording to Sarvam for transcription when recording ends? This uses 1 credit.");
+  const approval=window.confirm("Send this recording to Sarvam for transcription when recording ends? Transcription uses 1 credit. Building from the reviewed transcript uses another.");
   if (!approval) return;
   const mode=$("#voice-mode").value;
   const language=$("#language").value;

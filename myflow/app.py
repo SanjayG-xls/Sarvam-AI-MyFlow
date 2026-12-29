@@ -201,7 +201,7 @@ def create_app(db_path=None, *, identity_provider=None, legacy_test_mode=False, 
                 response = await call_next(request)
         except HTTPException as error:
             if builder and error.status_code in (401,403):
-                response = RedirectResponse("/auth", status_code=303)
+                response = RedirectResponse("/auth?reason=expired" if request.cookies.get(accounts.cookie) and error.status_code == 401 else "/auth", status_code=303)
             elif builder:
                 response = FileResponse(web / "auth/index.html", status_code=503)
             else:
@@ -352,9 +352,22 @@ def create_app(db_path=None, *, identity_provider=None, legacy_test_mode=False, 
     @app.get("/api/credits")
     def credits(request: Request, token: Annotated[str, Depends(reviewer_token)]):
         if not legacy_test_mode:
-            live_enabled = bool(os.getenv("MYFLOW_LIVE_ENABLED") == "1"
-                                and os.getenv("MYFLOW_LIVE_TOKEN") and os.getenv("SARVAM_API_KEY"))
-            return {**member_credits.balance(request.state.owner), "live_enabled": live_enabled}
+            owner = request.state.owner
+            snapshot = member_credits.balance(owner)
+            status = "member_empty" if not snapshot["remaining"] else "unavailable"
+            if status != "member_empty":
+                try:
+                    sarvam.authorize(os.getenv("MYFLOW_LIVE_TOKEN", ""))
+                    with store.transaction() as db:
+                        available, amount = guard.available_in(db)
+                        minute = int(time.time()) // 60
+                        counts = db.execute("SELECT scope,count FROM live_requests WHERE minute=? AND scope IN (?,?)",
+                                            (minute, "global", owner)).fetchall()
+                    limited = any(row[1] >= (20 if row[0] == "global" else 8) for row in counts)
+                    status = ("unavailable" if available < amount else "rate_limited" if limited else "ready")
+                except HTTPException:
+                    pass
+            return {**snapshot, "live_enabled": status == "ready", "live_status": status}
         expected = os.getenv("MYFLOW_LIVE_TOKEN")
         if not expected or not secrets.compare_digest(expected.encode(), token.encode()):
             return {"mode": "offline replay"}
@@ -368,7 +381,7 @@ def create_app(db_path=None, *, identity_provider=None, legacy_test_mode=False, 
 
     @app.post("/api/live/compile")
     def compile_graph(request: Request, data: Instruction, token: Annotated[str, Depends(limited_reviewer)]):
-        if data.graph is None:
+        if legacy_test_mode and data.graph is None:
             exam = exam_workflow(data.text)
             if exam is not None:
                 return exam

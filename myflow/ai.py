@@ -47,12 +47,28 @@ class CreditGuard:
 
     member_dispatch = ContextVar("member_dispatch", default=None)
 
+    def available_in(self, db):
+        if os.getenv("MYFLOW_CREDIT_PHASE") != "production":
+            ceiling, amount = self.configuration()
+            used = db.execute("SELECT coalesce(sum(amount),0) FROM credits").fetchone()[0]
+            return ceiling - used, amount
+        budget = db.execute("""SELECT verified_at, balance, allowance, action_cap FROM provider_budget
+                               ORDER BY verified_at DESC LIMIT 1""").fetchone()
+        if not budget or not 0 <= time.time() - budget[0] <= 86400:
+            raise HTTPException(503, "Live AI budget is awaiting verification")
+        used = db.execute("""SELECT coalesce(sum(c.amount),0) FROM credits c
+                             LEFT JOIN provider_reconciled r ON r.credit_id=c.id
+                             WHERE r.credit_id IS NULL""").fetchone()[0]
+        if db.execute("""SELECT 1 FROM credits c LEFT JOIN provider_reconciled r ON r.credit_id=c.id
+                         WHERE c.status='402' AND r.credit_id IS NULL LIMIT 1""").fetchone():
+            return 0, budget[3]
+        return min(budget[2], budget[1] - 350) - used, budget[3]
+
     def reserve_in(self, db, model, request_id):
-        ceiling, amount = self.configuration()
-        used = db.execute("SELECT coalesce(sum(amount),0) FROM credits").fetchone()[0]
+        available, amount = self.available_in(db)
         if db.execute("SELECT 1 FROM credits WHERE id=?", (request_id,)).fetchone():
             raise HTTPException(409, "This live request was already attempted")
-        if used + amount > ceiling:
+        if amount > available:
             raise HTTPException(402, "Service-wide credit allowance exhausted")
         db.execute("INSERT INTO credits VALUES(?,?,?,?,?,?)",
                    (request_id, model, amount, "reserved", time.time(), "{}"))

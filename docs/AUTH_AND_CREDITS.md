@@ -16,6 +16,8 @@ Open http://127.0.0.1:8780/. The test harness uses SQLite, synthetic email addre
 
 ## Managed Neon Auth release gate
 
+Managed Better Auth is now configured on the permanent production branch. It uses mandatory OTP verification and revokes sessions after password reset. The Render origin is trusted and localhost is disabled on that branch. The Render service has a persistent encryption key and the matching Neon Auth URL. Its contract flag remains at 0 pending controlled recovery and rotation verification. The branch currently uses shared email delivery. Neon recommends a verified sender and custom SMTP for production.
+
 The temporary schema-only branch `myflow-auth-check` is configured for email/password, OTP signup verification and password reset revocation. Its OpenAPI schema confirmed the adapter's operations and required request fields. The branch expires December 31, 2026 at 18:08 UTC. Keep production's `MYFLOW_NEON_AUTH_CONTRACT_VERIFIED=0` until a controlled inbox test confirms delivery, verification and session rotation.
 
 1. In Neon Console, select the existing project and an approved non-production branch. In Auth, enable email/password, signup verification by code, OTP recovery and revocation on password reset. Set the application name to MyFlow and trust the exact test origin.

@@ -5,6 +5,7 @@ const byId = id => document.getElementById(id);
 const form = byId("account-form");
 const password = byId("password");
 const code = byId("code");
+const confirmPassword = byId("confirm-password");
 const status = byId("auth-status");
 const modes = {
   signin: ["Welcome back", "Sign in to open your MyFlow workspace.", "Sign in"],
@@ -40,6 +41,11 @@ function select(next, effect = true) {
   byId("show-password").textContent = "Show";
   byId("show-password").setAttribute("aria-pressed","false");
   byId("password-row").hidden = password.disabled;
+  confirmPassword.value = "";
+  confirmPassword.setCustomValidity("");
+  confirmPassword.disabled = mode !== "signup";
+  confirmPassword.required = !confirmPassword.disabled;
+  byId("confirm-row").hidden = confirmPassword.disabled;
   code.disabled = !["verify","reset"].includes(mode);
   code.required = !code.disabled;
   code.value = "";
@@ -65,7 +71,11 @@ async function send(operation, payload) {
     method:"POST", headers:{"Content-Type":"application/json","X-MyFlow-CSRF":csrf}, body:JSON.stringify(payload),
   });
   const result = await response.json();
-  if (!response.ok) throw Error(typeof result.detail === "string" ? result.detail : "Try again.");
+  if (!response.ok) {
+    if (response.status === 403) csrf = undefined;
+    if (response.status === 429 && ["resend", "forgot"].includes(operation)) startCooldown();
+    throw Error(typeof result.detail === "string" ? result.detail : "Try again.");
+  }
   return result;
 }
 function startCooldown() {
@@ -84,9 +94,14 @@ async function act(operation) {
     if (["signup","signin","reset"].includes(operation)) payload.password=password.value;
     if (["verify","reset"].includes(operation)) payload.code=code.value;
     const result = await send(operation,payload);
-    if (result.authenticated) { location.replace("/app"); return; }
+    if (result.authenticated) {
+      message("Verified. Opening your workspace?");
+      audio.cue("result").catch(()=>{});
+      location.replace("/app");
+      return;
+    }
     if (operation === "signup") { select("verify"); startCooldown(); }
-    if (operation === "forgot" && mode !== "reset") { select("reset"); startCooldown(); }
+    if (operation === "forgot" && mode !== "reset") { select("reset"); startCooldown(); return; }
     if (operation === "verify") { select("signin"); message("Email verified. Sign in to continue."); }
     if (operation === "reset") { select("signin"); message("Password reset. Sign in with your new password."); }
     if (operation === "resend" || operation === "forgot" && mode === "reset") {
@@ -97,13 +112,25 @@ async function act(operation) {
     message(error instanceof TypeError ? "You appear to be offline. Reconnect and try again." : error.message, true);
   } finally {
     password.value = "";
+    confirmPassword.value = "";
     code.value = "";
     busy = false;
     byId("auth-submit").disabled = false;
     form.removeAttribute("aria-busy");
   }
 }
-form.addEventListener("submit", event => { event.preventDefault(); void act(mode); });
+function matchPasswords() {
+  confirmPassword.setCustomValidity(!confirmPassword.disabled && confirmPassword.value
+    && password.value !== confirmPassword.value ? "The passwords need to match." : "");
+}
+password.addEventListener("input",matchPasswords);
+confirmPassword.addEventListener("input",matchPasswords);
+code.addEventListener("input", () => { code.value = code.value.replace(/[^0-9]/g, "").slice(0,6); });
+form.addEventListener("submit", event => {
+  event.preventDefault();
+  matchPasswords();
+  if (form.reportValidity()) void act(mode);
+});
 for (const button of document.querySelectorAll("[data-mode]")) button.onclick = () => { if (!busy) select(button.dataset.mode); };
 byId("verify-existing").onclick = () => select("verify");
 byId("auth-new").onclick = () => select("signup");
@@ -119,4 +146,5 @@ byId("show-password").onclick = () => {
 window.addEventListener("pagehide", () => { audio.hush(); clearTimeout(cooldown); });
 window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
 select("signin",false);
+if (new URLSearchParams(location.search).get("reason") === "expired") message("Your session ended. Sign in to reopen your workspace.");
 paperTurn(document.querySelector(".auth-card"));

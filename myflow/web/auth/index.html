@@ -8,9 +8,9 @@
 <link rel="icon" href="/brand.svg">
 <script src="/mosaic/mosaic.js?v=ink-2"></script>
 <link rel="stylesheet" href="/mosaic/mosaic.css?v=ink-2">
-<link rel="stylesheet" href="/auth/auth.css">
+<link rel="stylesheet" href="/auth/auth.css?v=2">
 <link rel="stylesheet" href="/mosaic/cursors.css">
-<script type="module" src="/auth/auth.js"></script>
+<script type="module" src="/auth/auth.js?v=2"></script>
 </head>
 <body class="auth" data-mf-app>
 <header class="auth-header">
@@ -26,6 +26,7 @@
    <span class="art-mark wave" aria-hidden="true">▥</span><span class="art-mark check" aria-hidden="true">✓</span>
    <img src="/home/microphone.webp" width="1254" height="1254" alt="">
   </div>
+  <p class="auth-intro-copy">Turn everyday instructions into workflows, in the language you?re comfortable with.</p>
   <div class="auth-benefit"><strong aria-hidden="true">25</strong><div><b>25 credits every 8 hours</b><p>One credit per live AI action. Examples are free.</p></div></div>
  </section>
  <section class="auth-card" aria-labelledby="form-title">
@@ -41,6 +42,7 @@
    <div id="password-row"><label for="password" id="password-label">Password</label>
     <div class="auth-password"><input id="password" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required><button type="button" id="show-password" aria-controls="password" aria-pressed="false">Show</button></div>
    </div>
+   <div id="confirm-row" hidden><label for="confirm-password">Confirm password</label><input id="confirm-password" type="password" autocomplete="new-password" maxlength="128" disabled></div>
    <div id="code-row" hidden><label for="code">Six-digit code</label><input id="code" name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" disabled></div>
    <p id="auth-status" role="status"></p>
    <button type="submit" class="auth-primary" id="auth-submit">Sign in</button>

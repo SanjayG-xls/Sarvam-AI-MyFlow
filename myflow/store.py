@@ -32,6 +32,13 @@ class Store:
                 elif "created" not in {row["name"] for row in db.execute(f"PRAGMA table_info({table})")}:
                     db.execute(f"ALTER TABLE {table} ADD COLUMN created REAL NOT NULL DEFAULT 0")
                     db.execute(f"UPDATE {table} SET created=rowid / 1000000.0")
+            db.execute("""CREATE TABLE IF NOT EXISTS provider_budget (
+                id TEXT PRIMARY KEY, verified_at DOUBLE PRECISION NOT NULL,
+                balance DOUBLE PRECISION NOT NULL, allowance DOUBLE PRECISION NOT NULL,
+                action_cap DOUBLE PRECISION NOT NULL)""")
+            db.execute("""CREATE TABLE IF NOT EXISTS provider_reconciled (
+                credit_id TEXT PRIMARY KEY REFERENCES credits(id),
+                checkpoint TEXT NOT NULL REFERENCES provider_budget(id))""")
             binary = "BYTEA" if self.postgres else "BLOB"
             db.execute(f"CREATE TABLE IF NOT EXISTS session_keys (id INTEGER PRIMARY KEY, secret {binary} NOT NULL)")
             db.execute("""CREATE TABLE IF NOT EXISTS live_requests (

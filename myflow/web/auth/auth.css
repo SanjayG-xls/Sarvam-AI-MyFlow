@@ -63,3 +63,10 @@
 .auth-tools summary{display:grid;place-items:center;width:44px;border-radius:10px;border:1px solid var(--mf-control);background:var(--mf-surface);font-size:19px}
 .auth-tools summary::-webkit-details-marker{display:none}
 .auth .auth-new{border-color:transparent;color:var(--mf-brand);margin-right:8px}
+
+.auth .auth-intro-copy{max-width:34ch;margin:0 auto 16px}
+.auth #code{font-size:1.4rem;letter-spacing:.45em;font-variant-numeric:tabular-nums}
+@media(max-width:700px){.auth .auth-intro-copy{display:none}}
+@media(prefers-reduced-motion:no-preference){
+ .auth:not(:root[data-home-reduce] .auth) :is(button,input){transition:border-color .18s,transform .1s,background-color .16s}
+}

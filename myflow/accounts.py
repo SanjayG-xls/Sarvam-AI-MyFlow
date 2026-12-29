@@ -56,13 +56,19 @@ class NeonIdentity:
         if response.status_code >= 500 or response.is_redirect:
             raise HTTPException(503, "Sign-in service unavailable. Try again.")
         if response.is_error:
-            if operation == "signin" and response.status_code == 403:
+            if operation in {"signin", "verify", "reset"}:
                 try:
                     error = response.json()
                 except ValueError:
                     error = None
-                if isinstance(error, dict) and error.get("code") == "EMAIL_NOT_VERIFIED":
+                code = error.get("code") if isinstance(error, dict) else None
+                if operation == "signin" and code == "EMAIL_NOT_VERIFIED":
                     raise HTTPException(403, "Verify your email to continue.")
+                if operation in {"verify", "reset"}:
+                    if code in {"OTP_EXPIRED", "EXPIRED_OTP"}:
+                        raise HTTPException(400, "This code has expired. Request a new code.")
+                    if code == "INVALID_OTP":
+                        raise HTTPException(400, "That code is incorrect. Check it or request a new one.")
             raise HTTPException(401 if operation == "session" else 400,
                                 "This session has ended." if operation == "session"
                                 else "These details could not be verified.")
