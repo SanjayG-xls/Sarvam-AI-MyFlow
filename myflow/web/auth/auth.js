@@ -45,6 +45,7 @@ function select(next, effect = true) {
   code.value = "";
   byId("code-row").hidden = code.disabled;
   byId("forgot").hidden = mode !== "signin";
+  byId("verify-existing").hidden = mode !== "signin";
   byId("auth-new").hidden = mode !== "signin";
   byId("resend").hidden = mode !== "verify" && mode !== "reset";
   byId("change-email").hidden = mode !== "verify" && mode !== "reset";
@@ -92,6 +93,7 @@ async function act(operation) {
       startCooldown(); message("If the address can receive a code, check your inbox.");
     }
   } catch (error) {
+    if (operation === "signin" && error.message === "Verify your email to continue.") select("verify");
     message(error instanceof TypeError ? "You appear to be offline. Reconnect and try again." : error.message, true);
   } finally {
     password.value = "";
@@ -103,6 +105,7 @@ async function act(operation) {
 }
 form.addEventListener("submit", event => { event.preventDefault(); void act(mode); });
 for (const button of document.querySelectorAll("[data-mode]")) button.onclick = () => { if (!busy) select(button.dataset.mode); };
+byId("verify-existing").onclick = () => select("verify");
 byId("auth-new").onclick = () => select("signup");
 byId("forgot").onclick = () => select("forgot");
 byId("change-email").onclick = () => { select(mode === "verify" ? "signup" : "forgot"); byId("email").focus(); };

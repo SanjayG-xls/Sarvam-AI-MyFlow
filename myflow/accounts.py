@@ -56,6 +56,13 @@ class NeonIdentity:
         if response.status_code >= 500 or response.is_redirect:
             raise HTTPException(503, "Sign-in service unavailable. Try again.")
         if response.is_error:
+            if operation == "signin" and response.status_code == 403:
+                try:
+                    error = response.json()
+                except ValueError:
+                    error = None
+                if isinstance(error, dict) and error.get("code") == "EMAIL_NOT_VERIFIED":
+                    raise HTTPException(403, "Verify your email to continue.")
             raise HTTPException(401 if operation == "session" else 400,
                                 "This session has ended." if operation == "session"
                                 else "These details could not be verified.")
@@ -279,7 +286,7 @@ class Accounts:
         if operation in {"signin", "verify"} and credential:
             return self.activate(request, credential)
         if operation == "signin":
-            raise HTTPException(403, "Verify your email before signing in.")
+            raise HTTPException(403, "Verify your email to continue.")
         return JSONResponse({"authenticated": False})
 
     def logout(self, request):
