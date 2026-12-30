@@ -88,6 +88,7 @@ async function api(path, data) {
         : typeof detail === "object" && detail ? detail.message || "No MyFlow credits left." : detail;
       const error = new Error(message || (response.status >= 500 ? "MyFlow is temporarily unavailable. Please try again shortly." : "The request failed"));
       error.status = response.status;
+      error.detail = detail;
       throw error;
     }
     if (result === null) throw new Error("MyFlow returned an unexpected response. Please try again shortly.");
@@ -739,6 +740,10 @@ $("#dock").addEventListener("submit",event=>{
     let result;
     try {
       result=await api(live()?"live/compile":"replay",{text,graph:creating?null:current});
+    } catch(error) {
+      if(error.status!==422 || error.detail?.code!=="unusable_workflow" ||
+        !Array.isArray(error.detail.questions) || !error.detail.questions.length) throw error;
+      result={status:"needs_clarification",graph:null,questions:error.detail.questions,summary:error.message};
     } finally {
       compilingInstruction=false;
       submit.disabled=false;
@@ -753,7 +758,7 @@ $("#dock").addEventListener("submit",event=>{
       if (result.status==="needs_clarification" && result.questions?.length) {
         state.clarification={instruction:text,questions:result.questions};
         $("#instruction").value="";
-        notice("Answer the question in the Clarify workflow panel.");
+        notice(result.summary ? result.summary+" Answer the question in the Clarify workflow panel." : "Answer the question in the Clarify workflow panel.");
         inspector();
         $("#inspector input")?.focus();
       } else {
