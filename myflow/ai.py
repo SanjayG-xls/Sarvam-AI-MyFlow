@@ -57,7 +57,13 @@ class CreditGuard:
                                ORDER BY verified_at DESC LIMIT 1""").fetchone()
         if not budget:
             raise HTTPException(503, "Live AI budget is awaiting verification")
-        verified, balance, ceiling, cap = (float(value) for value in budget)
+        # SQLite rows iterate over values; PostgreSQL IndexedRow iterates over keys.
+        try:
+            verified, balance, ceiling, cap = (
+                float(budget[key]) for key in ("verified_at", "balance", "allowance", "action_cap")
+            )
+        except (KeyError, TypeError, ValueError, OverflowError):
+            raise HTTPException(503, "Live AI budget is unavailable") from None
         if (not all(map(math.isfinite, (verified, balance, ceiling, cap)))
                 or not 0 < verified <= time.time() or not 0 < cap <= 50
                 or not cap <= ceiling <= balance - 350):
