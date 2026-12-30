@@ -79,3 +79,26 @@ def test_provider_denial_requires_reconciliation(tmp_path, monkeypatch):
     assert error.value.status_code == 402
     reconcile(store,450,100,10,datetime.now(timezone.utc),["denied"])
     guard.reserve("fixture","restored")
+
+
+def test_production_budget_with_postgres_row_adapter(tmp_path, monkeypatch):
+    from myflow.store import IndexedRow
+
+    monkeypatch.setenv("MYFLOW_CREDIT_PHASE", "production")
+    store = Store(tmp_path / "postgres-row-shape.sqlite")
+    reconcile(store, 1039, 689, 5, datetime.now(timezone.utc), [])
+    with store.transaction() as db:
+        db.execute("INSERT INTO credits VALUES(?,?,?,?,?,?)",
+                   ("history","fixture",346,"200",time.time()-10,"{}"))
+        # Exercise the exact dict-style rows returned by the production adapter.
+        class CursorAdapter:
+            def execute(self, sql, params=()):
+                cursor = db.execute(sql, params)
+                class Rows:
+                    def __iter__(self):
+                        return (IndexedRow(dict(row)) for row in cursor)
+                    def fetchone(self):
+                        row = cursor.fetchone()
+                        return IndexedRow(dict(row)) if row is not None else None
+                return Rows()
+        assert CreditGuard(store).available_in(CursorAdapter()) == (343, 5)
