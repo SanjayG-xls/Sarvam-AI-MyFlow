@@ -76,18 +76,21 @@ async function api(path, data) {
   }
   try {
     const response = await fetch("/api/" + path, {method:data ? "POST" : "GET", headers, body:data, cache:"no-store"});
-    const result = await response.json();
+    // A proxy or backend failure may return plain text or an HTML error page.
+    // Never display its raw body or accidentally treat an invalid success as valid.
+    const result = await response.json().catch(() => null);
     if (!response.ok) {
       if (response.status === 401 && state.member) location.replace("/auth");
       if (response.status === 403) csrfPromise = null;
-      const detail = result.detail;
+      const detail = result?.detail;
       if (intent && response.status < 500 && response.status !== 409) pendingIntents.delete(intent);
       const message = Array.isArray(detail) ? detail.map(issue => issue.msg).join(". ")
         : typeof detail === "object" && detail ? detail.message || "No MyFlow credits left." : detail;
-      const error = new Error(message || "The request failed");
+      const error = new Error(message || (response.status >= 500 ? "MyFlow is temporarily unavailable. Please try again shortly." : "The request failed"));
       error.status = response.status;
       throw error;
     }
+    if (result === null) throw new Error("MyFlow returned an unexpected response. Please try again shortly.");
     if (intent) pendingIntents.delete(intent);
     return result;
   } finally {
