@@ -159,8 +159,28 @@ def test_malformed_compiler_output(guard):
         return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]})
 
     sarvam = Sarvam(guard, httpx.MockTransport(handler))
-    with pytest.raises(HTTPException, match="invalid graph"):
+    with pytest.raises(HTTPException) as error:
         sarvam.compile("reviewer", "Build a workflow", None)
+    assert error.value.status_code == 422
+    assert error.value.detail["code"] == "unusable_workflow"
+    assert error.value.detail["questions"]
+
+
+def test_compiler_clarification_contract(guard):
+    def handler(request):
+        body = json.loads(request.content)
+        assert body["response_format"] == {"type": "json_object"}
+        prompt = body["messages"][0]["content"]
+        assert "needs_clarification" in prompt and "unsupported" in prompt
+        assert "Do not invent node types" in prompt
+        answer = {"status": "needs_clarification", "graph": None,
+                  "questions": ["What information will you enter and what should happen next?"],
+                  "summary": ""}
+        return httpx.Response(200, json={"choices":[{"message":{"content":json.dumps(answer)}}]})
+
+    result = Sarvam(guard, httpx.MockTransport(handler)).compile(
+        "reviewer", "Profit or loss in stock market", None)
+    assert result.status == "needs_clarification" and result.graph is None and result.questions
 
 
 def test_bulbul_to_saaras_adapter_contract(guard):
